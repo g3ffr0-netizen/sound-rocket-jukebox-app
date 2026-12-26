@@ -276,29 +276,34 @@ export class CrossMashAudioEngine {
   }
 
   trigChord(ctx, dest, t, rootMidi, voice) {
+    const isMetal = voice.startsWith("metal_");
     const isMinor = this.keyName.includes("Minor");
     const intervals =
-      voice === "pub_rock" ? [0, 7, 12] :
+      isMetal || voice === "pub_rock" ? [0, 7, 12] :
       isMinor ? [0, 3, 7] : [0, 4, 7];
     const wave =
-      voice === "pub_rock" || voice === "synthpop" || voice === "strings" ? "sawtooth" :
+      isMetal || voice === "pub_rock" || voice === "synthpop" || voice === "strings" ? "sawtooth" :
       voice === "reggae" || voice === "motown" ? "square" : "triangle";
-    const dur = voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.34;
+    const dur =
+      voice === "metal_thrash" ? 0.14 :
+      voice === "metal_doom" ? 0.52 :
+      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.34;
+    const octaveShift = isMetal ? (voice === "metal_lead" ? 12 : 0) : 12;
 
     intervals.forEach((iv) => {
       const o = ctx.createOscillator();
       const f = ctx.createBiquadFilter();
       const g = ctx.createGain();
       o.type = wave;
-      o.frequency.setValueAtTime(midiToHz(rootMidi + 12 + iv), t);
+      o.frequency.setValueAtTime(midiToHz(rootMidi + octaveShift + iv), t);
       f.type = "lowpass";
-      f.frequency.setValueAtTime(voice === "pub_rock" || voice === "banjo" ? 2600 : 1800, t);
-      g.gain.setValueAtTime(0.11, t);
+      f.frequency.setValueAtTime(isMetal ? 3100 : (voice === "pub_rock" || voice === "banjo" ? 2600 : 1800), t);
+      g.gain.setValueAtTime(isMetal ? 0.16 : 0.11, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
-      if (voice === "pub_rock" && this.grit > 0.1) {
+      if ((isMetal || voice === "pub_rock") && (isMetal || this.grit > 0.1)) {
         const sh = ctx.createWaveShaper();
-        sh.curve = makeDistortionCurve(this.grit);
+        sh.curve = makeDistortionCurve(isMetal ? Math.max(0.85, this.grit) * 1.4 : this.grit);
         f.connect(sh);
         sh.connect(g);
       } else {
@@ -375,6 +380,16 @@ export class CrossMashAudioEngine {
       });
     } else if (type === "clap") {
       [0, 0.022, 0.048].forEach((off) => this.trigSnare(ctx, dest, t + off, true));
+    } else if (type === "subdrop") {
+      // Seismic metalcore / breakdown 808 sub-drop boom!
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(118, t);
+      o.frequency.exponentialRampToValueAtTime(28, t + 1.05);
+      g.gain.setValueAtTime(0.95, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 1.28);
     }
   }
 

@@ -125,9 +125,11 @@ function applyVibe(vibe) {
   renderSequencer();
   beatStatus.textContent =
     vibe === "crossmash"
-      ? "⚡ CROSS-MASH UNLOCKED: All 16 Drum Eras × 14 Melody/Riff Eras ready!"
+      ? "⚡ CROSS-MASH UNLOCKED: All 20 Drum Eras × 18 Melody/Riff Eras ready!"
       : vibe === "rocket"
       ? "🚀 Sound Rocket Mode: Drill, Trap, Phonk, Country-Trap & Boom Bap!"
+      : vibe === "metal"
+      ? "🤘 METAL MODE: Double-Kick Thrash, Moshpit Breakdowns & Drop-D Chug Guitars!"
       : "🪩 Pub Jukebox Mode: 50s Rock 'n' Roll, 70s Disco, 80s Pub Rock & Classic Country!";
 }
 

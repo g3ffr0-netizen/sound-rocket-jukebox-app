@@ -84,8 +84,12 @@ html, body {
 
 .vibe-switcher {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .vibe-switcher { grid-template-columns: repeat(4, 1fr); }
 }
 
 .vibe-btn {
@@ -114,6 +118,13 @@ html, body {
   border-color: #fde68a;
   color: #110d17;
   box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+}
+
+.vibe-btn.active[data-vibe="metal"] {
+  background: linear-gradient(135deg, #dc2626, #7f1d1d);
+  border-color: #fca5a5;
+  color: #fff;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
 }
 
 .vibe-btn.active[data-vibe="crossmash"] {
@@ -249,6 +260,7 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
 .sfx-whistle { background: linear-gradient(135deg, #06b6d4, #0e7490); border-color: #a5f3fc; color: #082f49; }
 .sfx-scratch { background: linear-gradient(135deg, #8b5cf6, #5b21b6); border-color: #ddd6fe; color: #fff; }
 .sfx-clap { background: linear-gradient(135deg, #10b981, #047857); border-color: #a7f3d0; color: #052e16; }
+.sfx-subdrop { background: linear-gradient(135deg, #dc2626, #450a0a); border-color: #fca5a5; color: #fff; }
 
 /* 16-Step Sequencer */
 .seq-wrap {

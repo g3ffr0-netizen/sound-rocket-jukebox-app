@@ -178,6 +178,17 @@ export class VocalBoothEngine {
     if (this.voiceFx === "honky_radio") {
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
       hp.connect(lp); tail = lp;
+    } else if (this.voiceFx === "metal_scream") {
+      // Overdriven metalcore / Knotfest megaphone scream distortion + mid-bite
+      const sh = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 256 - 1;
+        curve[i] = ((3 + 48) * x * 20 * (Math.PI / 180)) / (Math.PI + 48 * Math.abs(x));
+      }
+      sh.curve = curve;
+      const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 2200; mid.gain.value = 6.0;
+      hp.connect(sh); sh.connect(mid); tail = mid;
     } else if (this.voiceFx === "studio_1k" || this.voiceFx === "disco_70s") {
       const hi = ctx.createBiquadFilter(); hi.type = "highshelf"; hi.frequency.value = 4200; hi.gain.value = 4.5;
       hp.connect(hi); tail = hi;
@@ -185,7 +196,7 @@ export class VocalBoothEngine {
 
     tail.connect(outG);
 
-    if (this.voiceFx === "pub_crowd" || this.voiceFx === "disco_70s" || this.voiceFx === "stadium_80s") {
+    if (this.voiceFx === "pub_crowd" || this.voiceFx === "disco_70s" || this.voiceFx === "stadium_80s" || this.voiceFx === "metal_scream") {
       const d1 = ctx.createDelay(0.5), d2 = ctx.createDelay(0.5);
       const g1 = ctx.createGain(), g2 = ctx.createGain();
       d1.delayTime.value = this.voiceFx === "stadium_80s" ? 0.22 : (this.voiceFx === "pub_crowd" ? 0.028 : 0.042);

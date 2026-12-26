@@ -76,6 +76,26 @@ export async function generateLyrics({ mode, subject, facts, style, apiKey = "" 
     );
   }
 
+  if (mode === "metal") {
+    return (
+      `**Option 1 (Moshpit Breakdown Roast)**\n` +
+      `OPEN UP THE PIT FOR ${cleanSubject.toUpperCase()} TONIGHT!\n` +
+      `HE ${f1.toUpperCase()} UNDER THE STADIUM LIGHT!\n` +
+      `DOUBLE KICKS SHAKING — ${f2.toUpperCase()} ON THE FLOOR!\n` +
+      `DROP THE CHUG! BLEGH! GIVE ME MORE!\n\n` +
+      `**Option 2 (Knotfest Anthemic Chorus)**\n` +
+      `Turn the amps to eleven, let the distortion roar\n` +
+      `${cleanSubject} just ${f1} and broke the front bar door\n` +
+      `Throw your horns in the air when you hear ${f3}\n` +
+      `Loudest heavy metal legend in the whole damn crowd!\n\n` +
+      `**Option 3 (Thrash Pit Chant)**\n` +
+      `HEY! HEY! ${cleanSubject} IN THE PIT!\n` +
+      `${f2} — AND HE STILL WON'T QUIT!\n` +
+      `Fast drums thunder, heavy guitars collide\n` +
+      `Bang your head 'til morning — nowhere left to hide!`
+    );
+  }
+
   // Default: Roast Your Mate / Pub Singalong
   return (
     `**Option 1 (${style} — Big Pub Chorus)**\n` +
