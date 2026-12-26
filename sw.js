@@ -1,4 +1,4 @@
-const CACHE_NAME = "rocket-jukebox-v2";
+const CACHE_NAME = "rocket-jukebox-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,11 +27,18 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Network-first when online (so updates show up immediately!), automatic offline cache fallback when offline
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((resp) => {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        return resp;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
