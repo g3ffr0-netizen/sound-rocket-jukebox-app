@@ -5,6 +5,14 @@
   "description": "Sound Rocket & Pub Jukebox (2-in-1 Studio) — Zero-reload Cross-Mash Beat Engine, Zero-Reload Four Materix Looper, Auto-Tune & Pub Crowd Vocal Booth (PWA + Android Capacitor ready).",
   "private": true,
   "scripts": {
-    "test": "node tests/run_tests.mjs"
+    "test": "node tests/run_tests.mjs",
+    "sync:android": "node scripts/sync_www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
   }
 }
