@@ -392,6 +392,20 @@ document.getElementById("btnLoopBounce").addEventListener("click", async () => {
   }
 });
 
+// Step-by-Step Noob Guide Modal
+const guideModal = document.getElementById("guideModal");
+document.getElementById("btnOpenGuide").addEventListener("click", () => guideModal.classList.add("open"));
+document.getElementById("btnCloseGuide").addEventListener("click", () => guideModal.classList.remove("open"));
+document.getElementById("btnCloseGuideTop").addEventListener("click", () => guideModal.classList.remove("open"));
+document.querySelectorAll("[data-guide-jump]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tabId = btn.dataset.guideJump;
+    guideModal.classList.remove("open");
+    document.querySelectorAll(".nav-btn").forEach((x) => x.classList.toggle("active", x.dataset.tab === tabId));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === tabId));
+  });
+});
+
 // Settings / 2-in-1 Pass Modal
 const passModal = document.getElementById("passModal");
 const geminiKeyInput = document.getElementById("geminiKeyInput");

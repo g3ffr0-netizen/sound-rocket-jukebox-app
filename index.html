@@ -20,7 +20,10 @@
         <div class="brand-title">🚀 Sound Rocket &amp; Pub Jukebox 🪩</div>
         <div class="brand-sub">2-in-1 All-Ages Phone Studio · Zero-Reload Looper &amp; Cross-Mash Engine</div>
       </div>
-      <button id="btnOpenPass" class="pass-pill" type="button">🎟️ 2-in-1 Pass / Settings</button>
+      <div class="btn-row">
+        <button id="btnOpenGuide" class="pass-pill" style="background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 How to Make a Song</button>
+        <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
+      </div>
     </div>
 
     <div class="vibe-switcher">
@@ -258,6 +261,57 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
   <button class="nav-btn" data-tab="tab-booth" type="button"><span class="ico">🎤</span>Vocal Booth</button>
   <button class="nav-btn" data-tab="tab-looper" type="button"><span class="ico">🐇</span>4-Materix</button>
 </nav>
+
+<!-- STEP-BY-STEP NOOB GUIDE MODAL (ZERO TIME LIMITS, ZERO JARGON) -->
+<div id="guideModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:520px;max-height:86vh;overflow-y:auto;">
+    <div class="brand-row">
+      <h3 class="section-title">📖 How to Make Your Own Song (Step-by-Step)</h3>
+      <button id="btnCloseGuideTop" class="btn" style="min-height:36px;padding:6px 12px;" type="button">✕</button>
+    </div>
+    <p class="hint">Take your time — zero timers, zero pressure, zero music-school jargon. Just follow these 4 easy steps at your own pace:</p>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
+      <strong style="color:#fde68a;">Step 1 · Pick a Beat You Like (Beat Mash Tab)</strong>
+      <div class="hint">Tap <strong>🚀 SOUND ROCKET</strong> (hip-hop/drill), <strong>🪩 PUB JUKEBOX</strong> (50s–80s/country), or <strong>⚡ CROSS-MASH ALL</strong> — or just tap <strong>🎲 WILD CROSS-MASH</strong> until you hear a groove that makes your head nod, then hit <strong>▶ PLAY BEAT</strong>.</div>
+      <div class="hint"><em>Fun extra:</em> Tap the coloured squares to tweak the beat, or slam <strong>🔔 COWBELL / 🚨 DRILL SIREN / 📯 WHISTLE</strong> live!</div>
+      <button class="btn btn-play" data-guide-jump="tab-beat" style="min-height:38px;padding:8px 12px;" type="button">Go to Step 1 · Beat Mash →</button>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
+      <strong style="color:#fde68a;">Step 2 · Cook Your Words (Roast / Bars Tab)</strong>
+      <div class="hint">Pick <strong>🍺 Roast Your Mate</strong>, <strong>🚀 Rap / Drill Bars</strong>, or <strong>🤠 Comedy Country</strong>. Type a mate's name or topic + 3 funny words, tap <strong>✨ Cook 3 Song Options</strong>, then tap <strong>Load Opt 1 → Karaoke</strong> so your words appear on the giant screen.</div>
+      <button class="btn btn-mash" data-guide-jump="tab-lyrics" style="min-height:38px;padding:8px 12px;" type="button">Go to Step 2 · Roast / Bars →</button>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
+      <strong style="color:#fde68a;">Step 3 · Record Your Voice (Vocal Booth Tab)</strong>
+      <div class="hint">Pop <strong>headphones or AirPods on</strong> (so the beat doesn't leak into your mic). Tap <strong>● Record Over Beat</strong> and read/sing off the giant screen — tap <strong>■ Stop Recording</strong> when done. Messed up a line? Just tap Record again — nobody's counting!</div>
+      <button class="btn btn-rec" data-guide-jump="tab-booth" style="min-height:38px;padding:8px 12px;" type="button">Go to Step 3 · Vocal Booth →</button>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
+      <strong style="color:#fde68a;">Step 4 · Polish &amp; Download Your Song (Vocal Booth Tab)</strong>
+      <div class="hint">Pick a <strong>Voice FX</strong> (try <strong>🍺 Pub Crowd Singalong</strong> or <strong>💎 $1k Studio Mic</strong>) and <strong>Auto-Tune</strong> if you want. Tap <strong>▶ Play Beat + Vocal</strong> to listen (nudge <strong>AirPods Sync Offset</strong> if Bluetooth felt slightly late), then tap <strong>⬇ Bounce Master Hit (.WAV)</strong> to save your finished song straight to your phone!</div>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
+      <strong style="color:#6ee7b7;">🐇 Bonus · Pass-the-Phone Jam (4-Materix Tab)</strong>
+      <div class="hint">Tap <strong>● Record</strong> on Track 1 (bang the table or beatbox) — it starts looping straight away! Pass the phone to Mate 2 to record Track 2 on top, then tap the glowing pads live to mute &amp; drop mates back in.</div>
+      <button class="btn btn-export" data-guide-jump="tab-looper" style="min-height:38px;padding:8px 12px;" type="button">Try Bonus · 4-Materix Looper →</button>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:4px;">
+      <strong style="color:#c4b5fd;">🎛️ Plain-English Knob Cheat-Sheet</strong>
+      <div class="hint"><strong>• BPM (Tempo):</strong> Speed of the beat (85–112 = chill/country; 120–130 = disco/pub rock; 140+ = fast drill/trap).</div>
+      <div class="hint"><strong>• 808 Grit / Amp Crunch:</strong> Adds warm punch so bass &amp; guitars sound loud on small phone speakers.</div>
+      <div class="hint"><strong>• Swing Pocket:</strong> Gives the beat a human head-nod bounce instead of stiff robot timing.</div>
+      <div class="hint"><strong>• AirPods Sync Offset:</strong> Slides your recorded voice slightly earlier (negative ms) or later (positive ms) to fix Bluetooth lag.</div>
+    </div>
+
+    <button id="btnCloseGuide" class="btn btn-play" type="button">Got It — Let's Make a Track!</button>
+  </div>
+</div>
 
 <!-- 2-IN-1 PASS & SETTINGS MODAL -->
 <div id="passModal" class="modal-backdrop">
