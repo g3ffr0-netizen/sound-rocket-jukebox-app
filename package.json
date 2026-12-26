@@ -1,0 +1,10 @@
+{
+  "name": "sound-rocket-jukebox-app",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sound Rocket & Pub Jukebox (2-in-1 Studio) — Zero-reload Cross-Mash Beat Engine, Zero-Reload Four Materix Looper, Auto-Tune & Pub Crowd Vocal Booth (PWA + Android Capacitor ready).",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run_tests.mjs"
+  }
+}

@@ -1,0 +1,462 @@
+/**
+ * Punchy Studio Cross-Mash Audio Engine + 6 Live DJ/Pub SFX + 8-Bar Stereo .WAV Renderer.
+ * Zero external CDN dependencies — runs 100% offline on iPhone, Android, and Desktop.
+ */
+
+import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
+
+export function midiToHz(m) {
+  return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+export function encodeAudioBufferToWavBlob(audioBuffer) {
+  const numCh = audioBuffer.numberOfChannels;
+  const len = audioBuffer.length;
+  const sr = audioBuffer.sampleRate;
+  const dataBytes = len * numCh * 2;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numCh, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * numCh * 2, true);
+  view.setUint16(32, numCh * 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataBytes, true);
+
+  const channels = [];
+  for (let c = 0; c < numCh; c++) channels.push(audioBuffer.getChannelData(c));
+  let offset = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+    a.remove();
+  }, 1500);
+}
+
+function makeDistortionCurve(amount) {
+  const k = Math.max(0, amount) * 65;
+  const n = 256;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
+function makeNoiseBuffer(ctx, dur = 0.25) {
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+export class CrossMashAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.isPlaying = false;
+    this.timerId = null;
+    this.curStep = 0;
+    this.nextNoteTime = 0;
+    this.barCount = 0;
+    this.onStep = null;
+
+    this.drumName = "🚀 Aussie / UK Drill";
+    this.riffName = "🪩 70s Disco Octave Bass + Strings";
+    this.keyName = "C Minor (Drill / Trap)";
+    this.bpm = 132;
+    this.grit = 0.45;
+    this.swing = 0.10;
+    this.dropMode = "none";
+
+    this.grid = {
+      kick: [...DRUM_ERAS[this.drumName].kick],
+      snare: [...DRUM_ERAS[this.drumName].snare],
+      hat: [...DRUM_ERAS[this.drumName].hat],
+      cowbell: [...DRUM_ERAS[this.drumName].cowbell],
+      bass: [...RIFF_ERAS[this.riffName].bass],
+      chord: [...RIFF_ERAS[this.riffName].chord],
+    };
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -8;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.9;
+      this.masterGain.connect(comp);
+      comp.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    try {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      s.connect(this.ctx.destination);
+      s.start(0);
+    } catch (_) {}
+    return this.ctx;
+  }
+
+  loadDrum(name) {
+    if (!DRUM_ERAS[name]) return;
+    this.drumName = name;
+    const d = DRUM_ERAS[name];
+    this.bpm = d.bpm;
+    this.swing = d.swing;
+    this.grit = d.grit;
+    this.grid.kick = [...d.kick];
+    this.grid.snare = [...d.snare];
+    this.grid.hat = [...d.hat];
+    this.grid.cowbell = [...d.cowbell];
+  }
+
+  loadRiff(name) {
+    if (!RIFF_ERAS[name]) return;
+    this.riffName = name;
+    const r = RIFF_ERAS[name];
+    this.grid.bass = [...r.bass];
+    this.grid.chord = [...r.chord];
+  }
+
+  trigKick(ctx, dest, t) {
+    // Sub punch + click transient so kicks hit hard on phone speakers
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(165, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+    g.gain.setValueAtTime(0.95, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.connect(g);
+    g.connect(dest);
+    o.start(t);
+    o.stop(t + 0.29);
+
+    const click = ctx.createOscillator();
+    const cg = ctx.createGain();
+    click.type = "triangle";
+    click.frequency.setValueAtTime(920, t);
+    click.frequency.exponentialRampToValueAtTime(140, t + 0.02);
+    cg.gain.setValueAtTime(0.28, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+    click.connect(cg);
+    cg.connect(dest);
+    click.start(t);
+    click.stop(t + 0.03);
+  }
+
+  trigSnare(ctx, dest, t, isClap = false) {
+    const n = ctx.createBufferSource();
+    n.buffer = makeNoiseBuffer(ctx, 0.2);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = isClap ? 1550 : 2100;
+    bp.Q.value = isClap ? 1.8 : 0.9;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(isClap ? 0.56 : 0.48, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + (isClap ? 0.15 : 0.17));
+    n.connect(bp);
+    bp.connect(ng);
+    ng.connect(dest);
+    n.start(t);
+    n.stop(t + 0.19);
+
+    if (!isClap) {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(215, t);
+      o.frequency.exponentialRampToValueAtTime(105, t + 0.08);
+      og.gain.setValueAtTime(0.45, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      o.connect(og);
+      og.connect(dest);
+      o.start(t);
+      o.stop(t + 0.12);
+    }
+  }
+
+  trigHat(ctx, dest, t, open = false) {
+    const n = ctx.createBufferSource();
+    n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 8200;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(open ? 0.22 : 0.17, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.13 : 0.045));
+    n.connect(hp);
+    hp.connect(g);
+    g.connect(dest);
+    n.start(t);
+    n.stop(t + (open ? 0.14 : 0.05));
+  }
+
+  trigCowbell(ctx, dest, t, boost = false) {
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 1150;
+    bp.Q.value = 2.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(boost ? 0.58 : 0.34, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+    bp.connect(g);
+    g.connect(dest);
+    [540, 800].forEach((freq) => {
+      const o = ctx.createOscillator();
+      o.type = "square";
+      o.frequency.setValueAtTime(freq, t);
+      o.connect(bp);
+      o.start(t);
+      o.stop(t + 0.22);
+    });
+  }
+
+  trigBass(ctx, dest, t, midi, voice) {
+    const o = ctx.createOscillator();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    const isSub808 = voice === "drill_808" || voice === "strings" || voice === "piano";
+    o.type = isSub808 ? "sine" : (voice === "disco" || voice === "pub_rock" || voice === "synthpop" ? "sawtooth" : "triangle");
+    o.frequency.setValueAtTime(midiToHz(midi), t);
+    if (voice === "drill_808" && midi > 45) {
+      o.frequency.exponentialRampToValueAtTime(midiToHz(midi - 5), t + 0.2);
+    }
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(voice === "disco" ? 950 : 620, t);
+    f.frequency.exponentialRampToValueAtTime(190, t + 0.24);
+    g.gain.setValueAtTime(isSub808 ? 0.56 : 0.42, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (isSub808 ? 0.36 : 0.26));
+    o.connect(f);
+    if (this.grit > 0.12) {
+      const sh = ctx.createWaveShaper();
+      sh.curve = makeDistortionCurve(this.grit * 0.7);
+      f.connect(sh);
+      sh.connect(g);
+    } else {
+      f.connect(g);
+    }
+    g.connect(dest);
+    o.start(t);
+    o.stop(t + (isSub808 ? 0.38 : 0.28));
+  }
+
+  trigChord(ctx, dest, t, rootMidi, voice) {
+    const isMinor = this.keyName.includes("Minor");
+    const intervals =
+      voice === "pub_rock" ? [0, 7, 12] :
+      isMinor ? [0, 3, 7] : [0, 4, 7];
+    const wave =
+      voice === "pub_rock" || voice === "synthpop" || voice === "strings" ? "sawtooth" :
+      voice === "reggae" || voice === "motown" ? "square" : "triangle";
+    const dur = voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.34;
+
+    intervals.forEach((iv) => {
+      const o = ctx.createOscillator();
+      const f = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o.type = wave;
+      o.frequency.setValueAtTime(midiToHz(rootMidi + 12 + iv), t);
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(voice === "pub_rock" || voice === "banjo" ? 2600 : 1800, t);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f);
+      if (voice === "pub_rock" && this.grit > 0.1) {
+        const sh = ctx.createWaveShaper();
+        sh.curve = makeDistortionCurve(this.grit);
+        f.connect(sh);
+        sh.connect(g);
+      } else {
+        f.connect(g);
+      }
+      g.connect(dest);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    });
+  }
+
+  // 6 Live Instant Mash SFX (Cowbell, Airhorn, Drill/Dub Siren, Party Whistle, Vinyl Scratch, Crowd Clap)
+  playSfx(type) {
+    const ctx = this.ensureContext();
+    const dest = this.masterGain;
+    const t = ctx.currentTime + 0.01;
+    if (type === "cowbell") {
+      this.trigCowbell(ctx, dest, t, true);
+    } else if (type === "horn") {
+      [0, 0.14, 0.28].forEach((off, idx) => {
+        const dur = idx === 2 ? 0.42 : 0.11;
+        [392, 494, 587].forEach((f) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(f * 0.95, t + off);
+          o.frequency.linearRampToValueAtTime(f, t + off + 0.03);
+          g.gain.setValueAtTime(0.13, t + off);
+          g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+          o.connect(g); g.connect(dest);
+          o.start(t + off); o.stop(t + off + dur + 0.02);
+        });
+      });
+    } else if (type === "siren") {
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(680, t);
+      o.frequency.exponentialRampToValueAtTime(1180, t + 0.35);
+      o.frequency.exponentialRampToValueAtTime(620, t + 0.72);
+      o.frequency.exponentialRampToValueAtTime(1240, t + 1.05);
+      lfo.type = "sine"; lfo.frequency.value = 8.5; lfoG.gain.value = 110;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+      o.connect(lp); lp.connect(g); g.connect(dest);
+      o.start(t); lfo.start(t); o.stop(t + 1.28); lfo.stop(t + 1.28);
+    } else if (type === "whistle") {
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(2650, t);
+      o.frequency.linearRampToValueAtTime(2950, t + 0.12);
+      o.frequency.linearRampToValueAtTime(2750, t + 0.36);
+      lfo.type = "sine"; lfo.frequency.value = 34; lfoG.gain.value = 165;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      o.connect(g); g.connect(dest);
+      o.start(t); lfo.start(t); o.stop(t + 0.43); lfo.stop(t + 0.43);
+    } else if (type === "scratch") {
+      [0, 0.11].forEach((off, idx) => {
+        const src = ctx.createBufferSource();
+        src.buffer = makeNoiseBuffer(ctx, 0.14);
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass"; bp.Q.value = 4.2;
+        bp.frequency.setValueAtTime(idx === 0 ? 500 : 1900, t + off);
+        bp.frequency.exponentialRampToValueAtTime(idx === 0 ? 2200 : 420, t + off + 0.09);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.5, t + off);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.1);
+        src.connect(bp); bp.connect(g); g.connect(dest);
+        src.start(t + off); src.stop(t + off + 0.11);
+      });
+    } else if (type === "clap") {
+      [0, 0.022, 0.048].forEach((off) => this.trigSnare(ctx, dest, t + off, true));
+    }
+  }
+
+  scheduleStep(ctx, dest, step, t) {
+    const r = RIFF_ERAS[this.riffName];
+    const root = MUSICAL_KEYS[this.keyName] || 36;
+
+    if (this.dropMode === "acapella") return;
+    if (this.dropMode === "clap_along") {
+      if (step % 4 === 0) this.trigSnare(ctx, dest, t, true);
+      if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);
+      return;
+    }
+
+    const allowDrums = this.dropMode !== "riff_solo";
+    if (allowDrums) {
+      if (this.dropMode === "halftime") {
+        if (step === 0 || step === 10) this.trigKick(ctx, dest, t);
+        if (step === 8) this.trigSnare(ctx, dest, t, false);
+        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
+      } else {
+        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
+        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
+        if (this.grid.hat[step]) this.trigHat(ctx, dest, t, this.drumName.includes("Disco") && step % 4 === 2);
+        if (this.grid.cowbell[step]) this.trigCowbell(ctx, dest, t, false);
+      }
+    }
+    if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);
+    if (this.grid.chord[step]) this.trigChord(ctx, dest, t, root + r.chord_roots[step], r.voice);
+  }
+
+  start() {
+    const ctx = this.ensureContext();
+    if (this.isPlaying) return;
+    this.isPlaying = true;
+    this.curStep = 0;
+    this.barCount = 0;
+    this.nextNoteTime = ctx.currentTime + 0.05;
+    this.timerId = setInterval(() => {
+      const stepSec = 60.0 / this.bpm / 4.0;
+      while (this.nextNoteTime < ctx.currentTime + 0.12) {
+        const sw = this.curStep % 2 === 1 ? stepSec * this.swing : 0;
+        this.scheduleStep(ctx, this.masterGain, this.curStep, this.nextNoteTime + sw);
+        const s = this.curStep;
+        const b = this.barCount;
+        const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
+        setTimeout(() => {
+          if (this.isPlaying && this.onStep) this.onStep(s, b);
+        }, delayMs);
+        this.nextNoteTime += stepSec;
+        this.curStep = (this.curStep + 1) % 16;
+        if (this.curStep === 0) this.barCount++;
+      }
+    }, 25);
+  }
+
+  stop() {
+    this.isPlaying = false;
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = null;
+    }
+  }
+
+  async renderBarsWav(bars = 8) {
+    this.ensureContext();
+    const sr = 44100;
+    const stepSec = 60.0 / this.bpm / 4.0;
+    const totalSteps = 16 * bars;
+    const dur = totalSteps * stepSec + 0.4;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OAC(2, Math.ceil(dur * sr), sr);
+    const comp = off.createDynamicsCompressor();
+    comp.threshold.value = -6;
+    comp.ratio.value = 6;
+    comp.connect(off.destination);
+    for (let i = 0; i < totalSteps; i++) {
+      const s = i % 16;
+      const sw = s % 2 === 1 ? stepSec * this.swing : 0;
+      this.scheduleStep(off, comp, s, 0.04 + i * stepSec + sw);
+    }
+    const rendered = await off.startRendering();
+    return { blob: encodeAudioBufferToWavBlob(rendered), duration: rendered.duration };
+  }
+}

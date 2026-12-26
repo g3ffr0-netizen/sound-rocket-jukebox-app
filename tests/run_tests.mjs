@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS, filterPresetsByVibe } from "../src/presets.js";
+import { detectPitchYIN } from "../src/vocal-engine.js";
+import { generateLyrics, extractOptionLines } from "../src/lyric-writer.js";
+import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+
+// 1. Validate 16 Drum Eras x 14 Riff Eras & Vibe Filtering
+assert.equal(Object.keys(DRUM_ERAS).length, 16, "Expected 16 Drum Eras (8 Rocket + 8 Jukebox)");
+assert.equal(Object.keys(RIFF_ERAS).length, 14, "Expected 14 Riff Eras (6 Rocket + 8 Jukebox)");
+assert.equal(filterPresetsByVibe(DRUM_ERAS, "rocket").length, 8);
+assert.equal(filterPresetsByVibe(DRUM_ERAS, "jukebox").length, 8);
+assert.equal(filterPresetsByVibe(DRUM_ERAS, "crossmash").length, 16);
+assert.equal(filterPresetsByVibe(RIFF_ERAS, "crossmash").length, 14);
+assert.ok(Object.keys(MUSICAL_KEYS).length >= 10);
+
+for (const [name, d] of Object.entries(DRUM_ERAS)) {
+  for (const row of ["kick", "snare", "hat", "cowbell"]) {
+    assert.equal(d[row].length, 16, `${name}.${row} must have 16 steps`);
+  }
+}
+for (const [name, r] of Object.entries(RIFF_ERAS)) {
+  for (const row of ["bass", "bass_notes", "chord", "chord_roots"]) {
+    assert.equal(r[row].length, 16, `${name}.${row} must have 16 steps`);
+  }
+}
+
+// 2. Validate YIN Pitch Detection DSP (220 Hz sine wave)
+const sr = 44100;
+const frame = new Float32Array(1024);
+for (let i = 0; i < frame.length; i++) {
+  frame[i] = 0.6 * Math.sin((2 * Math.PI * 220 * i) / sr);
+}
+const hz = detectPitchYIN(frame, sr);
+assert.ok(Math.abs(hz - 220) < 3.0, `Expected ~220Hz from YIN, got ${hz}`);
+
+// 3. Validate Offline 2-in-1 Lyric & Roast Generator
+const roast = await generateLyrics({ mode: "roast", subject: "Dazza", facts: "burnt snags, lost thongs", style: "80s Pub Rock" });
+assert.ok(roast.includes("Dazza"));
+assert.ok(extractOptionLines(roast, 1).split("\n").length >= 4);
+
+const bars = await generateLyrics({ mode: "bars", subject: "Sound Rocket", facts: "coast, midnight", style: "Aussie Drill" });
+assert.ok(bars.includes("Sound Rocket"));
+
+// 4. Validate Four Materix labels & PWA files exist with zero external CDNs
+assert.equal(FOUR_MATERIX_LABELS.length, 4);
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+assert.ok(!/https?:\/\//i.test(html), "index.html must be 100% offline with zero external CDNs");
+assert.ok(html.includes("DRILL SIREN") && html.includes("COWBELL") && html.includes("WHISTLE"));
+assert.ok(fs.existsSync(path.join(root, "manifest.webmanifest")));
+assert.ok(fs.existsSync(path.join(root, "sw.js")));
+assert.ok(fs.existsSync(path.join(root, "capacitor.config.json")));
+
+console.log("ALL 2-IN-1 PHONE STUDIO TESTS PASSED! (16 Drum Eras x 14 Riff Eras = 224 Cross-Mash combos, YIN DSP, Lyrics, Offline PWA)");

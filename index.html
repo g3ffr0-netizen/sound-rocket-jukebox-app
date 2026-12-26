@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#f59e0b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Sound Rocket &amp; Pub Jukebox — 2-in-1 Studio</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP HEADER + ALL-AGES VIBE SWITCHER -->
+  <header class="topbar">
+    <div class="brand-row">
+      <div>
+        <div class="brand-title">🚀 Sound Rocket &amp; Pub Jukebox 🪩</div>
+        <div class="brand-sub">2-in-1 All-Ages Phone Studio · Zero-Reload Looper &amp; Cross-Mash Engine</div>
+      </div>
+      <button id="btnOpenPass" class="pass-pill" type="button">🎟️ 2-in-1 Pass / Settings</button>
+    </div>
+
+    <div class="vibe-switcher">
+      <button class="vibe-btn" data-vibe="rocket" type="button">🚀 SOUND ROCKET<br><small>Drill · Trap · Phonk</small></button>
+      <button class="vibe-btn active" data-vibe="crossmash" type="button">⚡ CROSS-MASH ALL<br><small>16 × 14 Mashups!</small></button>
+      <button class="vibe-btn" data-vibe="jukebox" type="button">🪩 PUB JUKEBOX<br><small>50s–80s · Country</small></button>
+    </div>
+  </header>
+
+  <!-- TAB 1: CROSS-MASH BEAT DECK -->
+  <section id="tab-beat" class="tab-panel active">
+    <div class="card">
+      <div class="btn-row" style="justify-content:space-between;">
+        <button id="btnPlayBeat" class="btn btn-play" type="button">▶ PLAY BEAT</button>
+        <button id="btnWildMash" class="btn btn-mash" type="button">🎲 WILD CROSS-MASH</button>
+        <button id="btnExportBeat" class="btn btn-export" type="button">⬇ 8-Bar Beat (.WAV)</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="drumSel">1. Drum Era (Beat)</label>
+          <select id="drumSel"></select>
+        </div>
+        <div class="field">
+          <label for="riffSel">2. Melody / Riff Era</label>
+          <select id="riffSel"></select>
+        </div>
+        <div class="field">
+          <label for="keySel">3. Musical Key</label>
+          <select id="keySel"></select>
+        </div>
+        <div class="field">
+          <label for="dropSel">4. Live Breakdown</label>
+          <select id="dropSel">
+            <option value="none">Full Band / Beat</option>
+            <option value="clap_along">👏 PUB CLAP-ALONG</option>
+            <option value="halftime">🍺 HALF-TIME HEAVY DROP</option>
+            <option value="riff_solo">🎸 RIFF / MELODY SOLO</option>
+            <option value="acapella">🎤 ACAPELLA STOP</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="sbox">
+          <div class="smeta"><span>Tempo (BPM)</span><strong id="bpmVal">132</strong></div>
+          <input id="bpmSlider" type="range" min="70" max="168" value="132" />
+        </div>
+        <div class="sbox">
+          <div class="smeta"><span>808 Grit / Amp Crunch</span><strong id="gritVal">45%</strong></div>
+          <input id="gritSlider" type="range" min="0" max="100" value="45" />
+        </div>
+        <div class="sbox">
+          <div class="smeta"><span>Swing Pocket</span><strong id="swingVal">10%</strong></div>
+          <input id="swingSlider" type="range" min="0" max="35" value="10" />
+        </div>
+      </div>
+
+      <div>
+        <div class="hint" style="margin-bottom:6px;font-weight:800;color:#fde68a;">LIVE DJ &amp; PUB SFX PADS (Tap Anytime!):</div>
+        <div class="sfx-grid">
+          <button class="sfx-btn sfx-cowbell" data-sfx="cowbell" type="button">🔔 COWBELL</button>
+          <button class="sfx-btn sfx-horn" data-sfx="horn" type="button">📣 AIRHORN</button>
+          <button class="sfx-btn sfx-siren" data-sfx="siren" type="button">🚨 DRILL SIREN</button>
+          <button class="sfx-btn sfx-whistle" data-sfx="whistle" type="button">📯 WHISTLE</button>
+          <button class="sfx-btn sfx-scratch" data-sfx="scratch" type="button">💿 SCRATCH</button>
+          <button class="sfx-btn sfx-clap" data-sfx="clap" type="button">👏 CROWD CLAP</button>
+        </div>
+      </div>
+
+      <div class="seq-wrap">
+        <div class="hint" style="margin-bottom:8px;">16-Step Cross-Mash Sequencer (Tap pads to customize!)</div>
+        <div id="seqGrid"></div>
+      </div>
+
+      <div class="karaoke">
+        <div class="karaoke-tag">🎤 GIANT KARAOKE / RAP TELEPROMPTER</div>
+        <div id="kCurr" class="karaoke-line">Press ▶ PLAY BEAT and drop your bars or sing loud!</div>
+        <div id="kNext" class="karaoke-next"></div>
+      </div>
+      <div id="beatStatus" class="status-bar"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: ROAST & BAR WRITER -->
+  <section id="tab-lyrics" class="tab-panel">
+    <div class="card">
+      <h2 class="section-title">✍️ 2-in-1 Roast &amp; Bar Writer</h2>
+      <p class="hint">Works 100% offline at a camping trip or country pub — or drop your Gemini API key in Settings for unlimited live AI!</p>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="lyricMode">Mode</label>
+          <select id="lyricMode">
+            <option value="roast">🍺 Roast Your Mate (Pub Singalong)</option>
+            <option value="bars">🚀 Rap / Drill / Country-Rap Bars</option>
+            <option value="country">🤠 Comedy Country Heartbreak</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="lyricStyle">Vibe / Genre</label>
+          <select id="lyricStyle">
+            <option>80s Aussie Pub Rock × Drill</option>
+            <option>Aussie / UK Drill</option>
+            <option>70s Disco Banger</option>
+            <option>Country-Rap / Outlaw</option>
+            <option>Classic Country Comedy</option>
+            <option>50s Rock 'n' Roll</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="lyricSubject">Mate's Name / Song Topic</label>
+          <input id="lyricSubject" type="text" placeholder="e.g., Dazza, Midnight Coast, Uncle Baz" />
+        </div>
+        <div class="field">
+          <label for="lyricFacts">3 Funny Facts or Keywords (comma-separated)</label>
+          <input id="lyricFacts" type="text" placeholder="e.g., burnt the snags, lost his thongs, spotlight" />
+        </div>
+      </div>
+
+      <button id="btnGenLyrics" class="btn btn-mash" type="button">✨ Cook 3 Song Options</button>
+      <div id="aiOut" class="ai-output" style="display:none;"></div>
+
+      <div id="optBtnRow" class="btn-row" style="display:none;">
+        <button class="btn" data-load-opt="1" type="button">Load Opt 1 → Karaoke</button>
+        <button class="btn" data-load-opt="2" type="button">Load Opt 2 → Karaoke</button>
+        <button class="btn" data-load-opt="3" type="button">Load Opt 3 → Karaoke</button>
+      </div>
+
+      <div class="field">
+        <label for="teleEditor">Active Karaoke / Teleprompter Lyrics</label>
+        <textarea id="teleEditor" rows="5">Raise your glass up high under the neon light
+808s and pub guitars colliding Friday night
+Clap your hands twice when the cowbell drops
+Sound Rocket &amp; Pub Jukebox never stops!</textarea>
+      </div>
+      <button id="btnSyncTele" class="btn btn-play" type="button">🎤 Update Giant Karaoke Screen</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: ZERO-RELOAD VOCAL BOOTH & AUTO-TUNE -->
+  <section id="tab-booth" class="tab-panel">
+    <div class="card">
+      <h2 class="section-title">🎤 Zero-Reload Vocal Booth &amp; Auto-Tune</h2>
+      <p class="hint">Pop headphones/AirPods on, tap <strong>● Record Over Beat</strong> (zero page reload!), then dial in Auto-Tune or Pub Crowd Singalong and bounce a Master Hit (.WAV)!</p>
+
+      <div class="karaoke">
+        <div class="karaoke-tag">🎤 BOOTH TELEPROMPTER</div>
+        <div id="boothCurr" class="karaoke-line">Tap ● Record Over Beat to start!</div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnRecVocal" class="btn btn-rec" type="button">● Record Over Beat</button>
+        <button id="btnPlayMix" class="btn btn-play" type="button" disabled>▶ Play Beat + Vocal</button>
+        <button id="btnBounceHit" class="btn btn-export" type="button" disabled>⬇ Bounce Master Hit (.WAV)</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="fxMode">Voice FX / Enhancer</label>
+          <select id="fxMode">
+            <option value="pub_crowd">🍺 Pub Crowd Singalong (10 Mates at Bar)</option>
+            <option value="studio_1k">💎 $1k Studio Mic Enhancer</option>
+            <option value="disco_70s">🪩 70s Disco Shimmer + Chorus</option>
+            <option value="stadium_80s">🎸 80s Stadium Arena Echo</option>
+            <option value="deep_drill">😈 Deep Drill / Chopped (-4 st)</option>
+            <option value="honky_radio">🤠 Honky-Tonk AM Radio</option>
+            <option value="natural">🎙️ Natural Clean Mic</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="atStrength">Scale-Lock Auto-Tune</label>
+          <select id="atStrength">
+            <option value="0">Off (Raw Voice)</option>
+            <option value="0.45">Subtle Polish (45%)</option>
+            <option value="0.78">Melodic Trap / Pop (78%)</option>
+            <option value="1.0">🤖 Cher / Travis Hard Auto-Tune (100%)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="sbox">
+          <div class="smeta"><span>Vocal Volume</span><strong id="vVolVal">105%</strong></div>
+          <input id="vVolSlider" type="range" min="40" max="150" value="105" />
+        </div>
+        <div class="sbox">
+          <div class="smeta"><span>Beat Volume</span><strong id="bVolVal">80%</strong></div>
+          <input id="bVolSlider" type="range" min="0" max="130" value="80" />
+        </div>
+        <div class="sbox">
+          <div class="smeta"><span>AirPods Sync Offset</span><strong id="syncVal">0 ms</strong></div>
+          <input id="syncSlider" type="range" min="-250" max="250" step="10" value="0" />
+        </div>
+      </div>
+
+      <div id="boothStatus" class="status-bar"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ZERO-RELOAD FOUR MATERIX LOOPER -->
+  <section id="tab-looper" class="tab-panel">
+    <div class="card">
+      <h2 class="section-title">🐇 The Four Materix (Zero-Reload Live Looper)</h2>
+      <p class="hint">Welcome to the rabbit hole! Record Mate 1 → it loops instantly with <strong>zero page reload</strong> while you pass the phone to Mate 2, 3 &amp; 4! Tap glowing pads live to mute/unmute.</p>
+
+      <div class="btn-row">
+        <button id="btnLoopPlay" class="btn btn-play" type="button">▶ Play Looper</button>
+        <select id="loopBarsSel" style="width:auto;min-width:115px;">
+          <option value="1">1 Bar Loop</option>
+          <option value="2" selected>2 Bar Loop</option>
+          <option value="4">4 Bar Loop</option>
+        </select>
+        <label class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+          <input id="chkLoopClick" type="checkbox" checked /> Click
+        </label>
+        <button id="btnLoopBounce" class="btn btn-export" type="button">⬇ Bounce Four Materix (.WAV)</button>
+        <button id="btnLoopClearAll" class="btn" type="button">Reset All</button>
+      </div>
+
+      <div class="progress-wrap"><div id="loopProg" class="progress-bar"></div></div>
+      <div id="loopGrid" class="loop-grid"></div>
+      <div id="loopStatus" class="status-bar"></div>
+    </div>
+  </section>
+</div>
+
+<!-- FIXED MOBILE BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="tab-beat" type="button"><span class="ico">🎛️</span>Beat Mash</button>
+  <button class="nav-btn" data-tab="tab-lyrics" type="button"><span class="ico">🍺</span>Roast/Bars</button>
+  <button class="nav-btn" data-tab="tab-booth" type="button"><span class="ico">🎤</span>Vocal Booth</button>
+  <button class="nav-btn" data-tab="tab-looper" type="button"><span class="ico">🐇</span>4-Materix</button>
+</nav>
+
+<!-- 2-IN-1 PASS & SETTINGS MODAL -->
+<div id="passModal" class="modal-backdrop">
+  <div class="modal-box">
+    <h3 class="section-title">🎟️ 2-in-1 All-Ages Pass &amp; Settings</h3>
+    <p class="hint">One single pass unlocks <strong>Sound Rocket + Pub Jukebox + Cross-Mash</strong> on iPhone &amp; Android! (Currently unlocked in Preview Mode.)</p>
+    <div class="field">
+      <label for="geminiKeyInput">Optional Live Gemini API Key (saved only on this phone)</label>
+      <input id="geminiKeyInput" type="password" placeholder="AIza... (leave blank for offline writer)" />
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button id="btnSaveSettings" class="btn btn-export" type="button">Save Settings</button>
+      <button id="btnClosePass" class="btn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "appId": "au.soundrocket.jukebox",
+  "appName": "Sound Rocket & Pub Jukebox",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
