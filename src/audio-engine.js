@@ -78,6 +78,17 @@ function makeNoiseBuffer(ctx, dur = 0.25) {
   return buf;
 }
 
+function makeSoftClipCurve() {
+  // Smooth analog-style tanh limiter so stacked drums + metal guitars NEVER digitally clip/crackle on phone speakers!
+  const n = 1024;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * 1.35) * 0.92;
+  }
+  return curve;
+}
+
 export class CrossMashAudioEngine {
   constructor() {
     this.ctx = null;
@@ -111,15 +122,32 @@ export class CrossMashAudioEngine {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
+
+      // Gentle 52 Hz highpass stops tiny phone speakers from rattling/crackling on sub-40 Hz mud
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 52;
+      hp.Q.value = 0.7;
+
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -8;
-      comp.ratio.value = 6;
-      comp.attack.value = 0.003;
-      comp.release.value = 0.12;
+      comp.threshold.value = -14;
+      comp.knee.value = 12;
+      comp.ratio.value = 8;
+      comp.attack.value = 0.001;
+      comp.release.value = 0.10;
+
+      // Brickwall analog soft-clipper guarantees output stays cleanly below 0 dBFS at 100% phone volume
+      const limiter = this.ctx.createWaveShaper();
+      limiter.curve = makeSoftClipCurve();
+      limiter.oversample = "2x";
+
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.9;
-      this.masterGain.connect(comp);
-      comp.connect(this.ctx.destination);
+      this.masterGain.gain.value = 0.62;
+
+      this.masterGain.connect(hp);
+      hp.connect(comp);
+      comp.connect(limiter);
+      limiter.connect(this.ctx.destination);
     }
     if (this.ctx.state === "suspended") this.ctx.resume();
     try {
@@ -158,9 +186,9 @@ export class CrossMashAudioEngine {
     const g = ctx.createGain();
     o.type = "sine";
     o.frequency.setValueAtTime(165, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(0.95, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
+    g.gain.setValueAtTime(0.68, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
     o.connect(g);
     g.connect(dest);
     o.start(t);
@@ -298,12 +326,12 @@ export class CrossMashAudioEngine {
       o.frequency.setValueAtTime(midiToHz(rootMidi + octaveShift + iv), t);
       f.type = "lowpass";
       f.frequency.setValueAtTime(isMetal ? 3100 : (voice === "pub_rock" || voice === "banjo" ? 2600 : 1800), t);
-      g.gain.setValueAtTime(isMetal ? 0.16 : 0.11, t);
+      g.gain.setValueAtTime(isMetal ? 0.095 : 0.085, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
       if ((isMetal || voice === "pub_rock") && (isMetal || this.grit > 0.1)) {
         const sh = ctx.createWaveShaper();
-        sh.curve = makeDistortionCurve(isMetal ? Math.max(0.85, this.grit) * 1.4 : this.grit);
+        sh.curve = makeDistortionCurve(isMetal ? Math.min(0.85, Math.max(0.55, this.grit)) : this.grit * 0.75);
         f.connect(sh);
         sh.connect(g);
       } else {
@@ -381,15 +409,15 @@ export class CrossMashAudioEngine {
     } else if (type === "clap") {
       [0, 0.022, 0.048].forEach((off) => this.trigSnare(ctx, dest, t + off, true));
     } else if (type === "subdrop") {
-      // Seismic metalcore / breakdown 808 sub-drop boom!
+      // Clean punchy metalcore breakdown sub-drop (tuned so phone speakers stay crisp)
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
-      o.frequency.setValueAtTime(118, t);
-      o.frequency.exponentialRampToValueAtTime(28, t + 1.05);
-      g.gain.setValueAtTime(0.95, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+      o.frequency.setValueAtTime(125, t);
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.95);
+      g.gain.setValueAtTime(0.62, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
       o.connect(g); g.connect(dest);
-      o.start(t); o.stop(t + 1.28);
+      o.start(t); o.stop(t + 1.18);
     }
   }
 
