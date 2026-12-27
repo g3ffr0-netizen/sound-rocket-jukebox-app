@@ -60,12 +60,13 @@ export function downloadBlob(blob, filename) {
 }
 
 function makeDistortionCurve(amount) {
-  const k = Math.max(0, amount) * 65;
-  const n = 256;
+  // Warm musical tube-style tanh drive (no harsh digital fizz/crackle!)
+  const drive = 1 + Math.max(0, Math.min(1, amount)) * 3.2;
+  const n = 512;
   const curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const x = (i * 2) / n - 1;
-    curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * drive) / Math.tanh(drive);
   }
   return curve;
 }
@@ -79,12 +80,12 @@ function makeNoiseBuffer(ctx, dur = 0.25) {
 }
 
 function makeSoftClipCurve() {
-  // Smooth analog-style tanh limiter so stacked drums + metal guitars NEVER digitally clip/crackle on phone speakers!
+  // Ultra-clean gentle master limiter
   const n = 1024;
   const curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / (n - 1) - 1;
-    curve[i] = Math.tanh(x * 1.35) * 0.92;
+    curve[i] = Math.tanh(x * 1.1) * 0.88;
   }
   return curve;
 }
@@ -123,29 +124,34 @@ export class CrossMashAudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
 
-      // Gentle 52 Hz highpass stops tiny phone speakers from rattling/crackling on sub-40 Hz mud
+      // Gentle 65 Hz highpass + 6.5 kHz warmth rolloff stops tiny phone speakers from rattling or buzzing
       const hp = this.ctx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 52;
+      hp.frequency.value = 65;
       hp.Q.value = 0.7;
 
-      const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.knee.value = 12;
-      comp.ratio.value = 8;
-      comp.attack.value = 0.001;
-      comp.release.value = 0.10;
+      const warmLp = this.ctx.createBiquadFilter();
+      warmLp.type = "lowpass";
+      warmLp.frequency.value = 6500;
+      warmLp.Q.value = 0.6;
 
-      // Brickwall analog soft-clipper guarantees output stays cleanly below 0 dBFS at 100% phone volume
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 14;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
+
       const limiter = this.ctx.createWaveShaper();
       limiter.curve = makeSoftClipCurve();
       limiter.oversample = "2x";
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.62;
+      this.masterGain.gain.value = 0.55;
 
       this.masterGain.connect(hp);
-      hp.connect(comp);
+      hp.connect(warmLp);
+      warmLp.connect(comp);
       comp.connect(limiter);
       limiter.connect(this.ctx.destination);
     }
@@ -181,30 +187,19 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
-    // Sub punch + click transient so kicks hit hard on phone speakers
+    // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = "sine";
-    o.frequency.setValueAtTime(165, t);
-    o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
-    g.gain.setValueAtTime(0.68, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(54, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.62, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     o.connect(g);
     g.connect(dest);
     o.start(t);
-    o.stop(t + 0.29);
-
-    const click = ctx.createOscillator();
-    const cg = ctx.createGain();
-    click.type = "triangle";
-    click.frequency.setValueAtTime(920, t);
-    click.frequency.exponentialRampToValueAtTime(140, t + 0.02);
-    cg.gain.setValueAtTime(0.28, t);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
-    click.connect(cg);
-    cg.connect(dest);
-    click.start(t);
-    click.stop(t + 0.03);
+    o.stop(t + 0.23);
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
@@ -279,20 +274,21 @@ export class CrossMashAudioEngine {
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
     const isSub808 = voice === "drill_808" || voice === "strings" || voice === "piano";
-    o.type = isSub808 ? "sine" : (voice === "disco" || voice === "pub_rock" || voice === "synthpop" ? "sawtooth" : "triangle");
+    o.type = isSub808 ? "sine" : "triangle";
     o.frequency.setValueAtTime(midiToHz(midi), t);
     if (voice === "drill_808" && midi > 45) {
-      o.frequency.exponentialRampToValueAtTime(midiToHz(midi - 5), t + 0.2);
+      o.frequency.exponentialRampToValueAtTime(midiToHz(midi - 5), t + 0.18);
     }
     f.type = "lowpass";
-    f.frequency.setValueAtTime(voice === "disco" ? 950 : 620, t);
-    f.frequency.exponentialRampToValueAtTime(190, t + 0.24);
-    g.gain.setValueAtTime(isSub808 ? 0.56 : 0.42, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + (isSub808 ? 0.36 : 0.26));
+    f.frequency.setValueAtTime(voice === "disco" ? 720 : 480, t);
+    f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(isSub808 ? 0.42 : 0.34, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (isSub808 ? 0.32 : 0.24));
     o.connect(f);
-    if (this.grit > 0.12) {
+    if (this.grit > 0.25) {
       const sh = ctx.createWaveShaper();
-      sh.curve = makeDistortionCurve(this.grit * 0.7);
+      sh.curve = makeDistortionCurve(this.grit * 0.45);
       f.connect(sh);
       sh.connect(g);
     } else {
@@ -300,22 +296,21 @@ export class CrossMashAudioEngine {
     }
     g.connect(dest);
     o.start(t);
-    o.stop(t + (isSub808 ? 0.38 : 0.28));
+    o.stop(t + (isSub808 ? 0.34 : 0.26));
   }
 
   trigChord(ctx, dest, t, rootMidi, voice) {
     const isMetal = voice.startsWith("metal_");
     const isMinor = this.keyName.includes("Minor");
     const intervals =
-      isMetal || voice === "pub_rock" ? [0, 7, 12] :
+      isMetal || voice === "pub_rock" ? [0, 7] :
       isMinor ? [0, 3, 7] : [0, 4, 7];
     const wave =
-      isMetal || voice === "pub_rock" || voice === "synthpop" || voice === "strings" ? "sawtooth" :
-      voice === "reggae" || voice === "motown" ? "square" : "triangle";
+      isMetal || voice === "pub_rock" || voice === "synthpop" ? "sawtooth" : "triangle";
     const dur =
       voice === "metal_thrash" ? 0.14 :
-      voice === "metal_doom" ? 0.52 :
-      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.34;
+      voice === "metal_doom" ? 0.44 :
+      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.30;
     const octaveShift = isMetal ? (voice === "metal_lead" ? 12 : 0) : 12;
 
     intervals.forEach((iv) => {
@@ -325,13 +320,14 @@ export class CrossMashAudioEngine {
       o.type = wave;
       o.frequency.setValueAtTime(midiToHz(rootMidi + octaveShift + iv), t);
       f.type = "lowpass";
-      f.frequency.setValueAtTime(isMetal ? 3100 : (voice === "pub_rock" || voice === "banjo" ? 2600 : 1800), t);
-      g.gain.setValueAtTime(isMetal ? 0.095 : 0.085, t);
+      f.frequency.setValueAtTime(isMetal ? 1850 : (voice === "pub_rock" || voice === "banjo" ? 1750 : 1500), t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(isMetal ? 0.085 : 0.075, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
-      if ((isMetal || voice === "pub_rock") && (isMetal || this.grit > 0.1)) {
+      if (isMetal || (voice === "pub_rock" && this.grit > 0.2)) {
         const sh = ctx.createWaveShaper();
-        sh.curve = makeDistortionCurve(isMetal ? Math.min(0.85, Math.max(0.55, this.grit)) : this.grit * 0.75);
+        sh.curve = makeDistortionCurve(isMetal ? 0.65 : this.grit * 0.5);
         f.connect(sh);
         sh.connect(g);
       } else {
