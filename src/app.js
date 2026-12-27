@@ -260,18 +260,34 @@ document.querySelectorAll("[data-load-opt]").forEach((b) => {
 document.getElementById("btnSyncTele").addEventListener("click", refreshTeleLines);
 
 // Vocal Booth
+document.getElementById("chkCountIn").addEventListener("change", (e) => {
+  booth.countInEnabled = e.target.checked;
+});
+
 btnRecVocal.addEventListener("click", async () => {
   await booth.toggleRecord(
     (msg) => {
       boothStatus.textContent = msg;
-      btnRecVocal.textContent = booth.isRecording ? "■ Stop Recording" : "● Record Over Beat";
-      btnRecVocal.classList.toggle("recording", booth.isRecording);
+      btnRecVocal.textContent = booth.isCountingIn
+        ? "✕ Cancel Count-In"
+        : booth.isRecording
+        ? "■ Stop Recording"
+        : "● Record Over Beat";
+      btnRecVocal.classList.toggle("recording", booth.isRecording || booth.isCountingIn);
     },
     () => {
       btnRecVocal.textContent = "● Record Over Beat";
       btnRecVocal.classList.remove("recording");
       btnPlayMix.disabled = false;
       btnBounceHit.disabled = false;
+      refreshTeleLines();
+    },
+    (cueText) => {
+      if (cueText === null) {
+        refreshTeleLines();
+      } else {
+        boothCurr.textContent = cueText;
+      }
     }
   );
 });

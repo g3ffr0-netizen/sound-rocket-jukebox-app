@@ -97,7 +97,10 @@ export class VocalBoothEngine {
     this.engine = audioEngine;
     this.rawVocalBuf = null;
     this.isRecording = false;
+    this.isCountingIn = false;
+    this.countInTimers = [];
     this.isPlaying = false;
+    this.countInEnabled = true;
     this.mediaStream = null;
     this.recorder = null;
     this.chunks = [];
@@ -110,8 +113,45 @@ export class VocalBoothEngine {
     this.syncMs = 0;
   }
 
-  async toggleRecord(onStatus, onDone) {
+  _playStickClick(ctx, t, accent = false) {
+    // Crisp wooden drumstick count-in click (1-2-3-4!)
+    const o = ctx.createOscillator();
+    const bp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(accent ? 1950 : 1480, t);
+    o.frequency.exponentialRampToValueAtTime(accent ? 1200 : 900, t + 0.025);
+    bp.type = "bandpass";
+    bp.frequency.value = accent ? 2200 : 1650;
+    bp.Q.value = 3.0;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(accent ? 0.52 : 0.36, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    o.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.05);
+  }
+
+  _cancelCountIn() {
+    this.countInTimers.forEach((id) => clearTimeout(id));
+    this.countInTimers = [];
+    this.isCountingIn = false;
+  }
+
+  async toggleRecord(onStatus, onDone, onCountIn) {
     const ctx = this.engine.ensureContext();
+    if (this.isCountingIn) {
+      this._cancelCountIn();
+      if (this.mediaStream) {
+        this.mediaStream.getTracks().forEach((t) => t.stop());
+        this.mediaStream = null;
+      }
+      if (onCountIn) onCountIn(null);
+      if (onStatus) onStatus("Count-in cancelled — tap Record whenever you're ready!");
+      return;
+    }
     if (this.isRecording && this.recorder && this.recorder.state === "recording") {
       this.recorder.stop();
       return;
@@ -130,11 +170,6 @@ export class VocalBoothEngine {
     const mime = detectSupportedRecorderMime();
     this.chunks = [];
     this.recorder = mime ? new MediaRecorder(this.mediaStream, { mimeType: mime }) : new MediaRecorder(this.mediaStream);
-    this.isRecording = true;
-
-    // Play the Cross-Mash backing beat live while you sing/rap!
-    if (!this.engine.isPlaying) this.engine.start();
-    if (onStatus) onStatus("● Recording vocal take over your beat... tap again to stop!");
 
     this.recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) this.chunks.push(e.data);
@@ -158,7 +193,41 @@ export class VocalBoothEngine {
       }
     };
 
-    this.recorder.start();
+    const beginRecordingNow = () => {
+      this._cancelCountIn();
+      this.isRecording = true;
+      if (!this.engine.isPlaying) this.engine.start();
+      this.recorder.start();
+      if (onCountIn) onCountIn("🎤 GO! SING / RAP NOW!");
+      if (onStatus) onStatus("● Recording vocal take over your beat... tap again to stop!");
+    };
+
+    if (!this.countInEnabled) {
+      beginRecordingNow();
+      return;
+    }
+
+    // 4-Beat Drummer Count-In (1... 2... 3... 4... GO!) locked to active BPM
+    this.isCountingIn = true;
+    const beatSec = 60.0 / Math.max(65, Math.min(168, this.engine.bpm));
+    const beatMs = Math.round(beatSec * 1000);
+    const t0 = ctx.currentTime + 0.05;
+
+    for (let b = 0; b < 4; b++) {
+      this._playStickClick(ctx, t0 + b * beatSec, b === 0);
+      const id = setTimeout(() => {
+        if (!this.isCountingIn) return;
+        if (onCountIn) onCountIn(`🥁 ${b + 1}...`);
+        if (onStatus) onStatus(`Drummer count-in: ${b + 1} of 4 — get ready to jump in on GO!`);
+      }, b * beatMs);
+      this.countInTimers.push(id);
+    }
+
+    const goId = setTimeout(() => {
+      if (!this.isCountingIn) return;
+      beginRecordingNow();
+    }, 4 * beatMs);
+    this.countInTimers.push(goId);
   }
 
   _wireFx(ctx, vocalBuf, dest, startAt) {

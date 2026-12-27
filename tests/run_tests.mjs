@@ -60,6 +60,7 @@ assert.ok(!/https?:\/\//i.test(html), "index.html must be 100% offline with zero
 assert.ok(html.includes("DRILL SIREN") && html.includes("COWBELL") && html.includes("WHISTLE"));
 assert.ok(html.includes("How to Make Your Own Song (Step-by-Step)"));
 assert.ok((html.match(/class="help-q"/g) || []).length >= 10, "Expected at least 10 tap-friendly ? help badges");
+assert.ok(html.includes("1-2-3-4 Count-In"), "Expected 4-beat drummer count-in toggle in Vocal Booth");
 assert.ok(!/in \d+ minutes/i.test(html), "Guide must not pressure beginners with time frames");
 assert.ok(fs.existsSync(path.join(root, "manifest.webmanifest")));
 assert.ok(fs.existsSync(path.join(root, "sw.js")));
