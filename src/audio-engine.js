@@ -274,19 +274,33 @@ export class CrossMashAudioEngine {
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
     const isSub808 = voice === "drill_808" || voice === "strings" || voice === "piano";
-    o.type = isSub808 ? "sine" : "triangle";
+    const isPsy = voice === "psy_rolling" || voice === "acid_303";
+    o.type = isPsy ? "sawtooth" : (isSub808 ? "sine" : "triangle");
     o.frequency.setValueAtTime(midiToHz(midi), t);
     if (voice === "drill_808" && midi > 45) {
       o.frequency.exponentialRampToValueAtTime(midiToHz(midi - 5), t + 0.18);
     }
     f.type = "lowpass";
-    f.frequency.setValueAtTime(voice === "disco" ? 720 : 480, t);
-    f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
+    if (voice === "acid_303") {
+      // Iconic squelchy Roland TB-303 resonant filter sweep!
+      const sweepMod = 1400 + ((this.barCount % 4) * 550);
+      f.Q.value = 10.5;
+      f.frequency.setValueAtTime(sweepMod, t);
+      f.frequency.exponentialRampToValueAtTime(240, t + 0.15);
+    } else if (voice === "psy_rolling") {
+      f.Q.value = 3.2;
+      f.frequency.setValueAtTime(1150, t);
+      f.frequency.exponentialRampToValueAtTime(160, t + 0.09);
+    } else {
+      f.frequency.setValueAtTime(voice === "disco" ? 720 : 480, t);
+      f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
+    }
+    const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.32 : 0.24);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(isSub808 ? 0.42 : 0.34, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.001, t + (isSub808 ? 0.32 : 0.24));
+    g.gain.linearRampToValueAtTime(isPsy ? 0.36 : (isSub808 ? 0.42 : 0.34), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(f);
-    if (this.grit > 0.25) {
+    if (this.grit > 0.25 && !isPsy) {
       const sh = ctx.createWaveShaper();
       sh.curve = makeDistortionCurve(this.grit * 0.45);
       f.connect(sh);
@@ -296,7 +310,7 @@ export class CrossMashAudioEngine {
     }
     g.connect(dest);
     o.start(t);
-    o.stop(t + (isSub808 ? 0.34 : 0.26));
+    o.stop(t + dur + 0.02);
   }
 
   trigChord(ctx, dest, t, rootMidi, voice) {
@@ -414,6 +428,18 @@ export class CrossMashAudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
       o.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 1.18);
+    } else if (type === "laser") {
+      // Classic Bush Doof / Dub Laser Zap sweep!
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(3400, t);
+      o.frequency.exponentialRampToValueAtTime(140, t + 0.32);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      o.connect(lp); lp.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.36);
     }
   }
 

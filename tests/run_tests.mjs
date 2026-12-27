@@ -11,14 +11,15 @@ import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 
-// 1. Validate 20 Drum Eras x 18 Riff Eras & Vibe Filtering (Rocket + Jukebox + Metal)
-assert.equal(Object.keys(DRUM_ERAS).length, 20, "Expected 20 Drum Eras (8 Rocket + 8 Jukebox + 4 Metal)");
-assert.equal(Object.keys(RIFF_ERAS).length, 18, "Expected 18 Riff Eras (6 Rocket + 8 Jukebox + 4 Metal)");
+// 1. Validate 23 Drum Eras x 21 Riff Eras & Vibe Filtering (Rocket + Jukebox + Metal + Bush Doof)
+assert.equal(Object.keys(DRUM_ERAS).length, 23, "Expected 23 Drum Eras (8 Rocket + 8 Jukebox + 4 Metal + 3 Doof)");
+assert.equal(Object.keys(RIFF_ERAS).length, 21, "Expected 21 Riff Eras (6 Rocket + 8 Jukebox + 4 Metal + 3 Doof)");
 assert.equal(filterPresetsByVibe(DRUM_ERAS, "rocket").length, 8);
 assert.equal(filterPresetsByVibe(DRUM_ERAS, "jukebox").length, 8);
 assert.equal(filterPresetsByVibe(DRUM_ERAS, "metal").length, 4);
-assert.equal(filterPresetsByVibe(DRUM_ERAS, "crossmash").length, 20);
-assert.equal(filterPresetsByVibe(RIFF_ERAS, "crossmash").length, 18);
+assert.equal(filterPresetsByVibe(DRUM_ERAS, "doof").length, 3);
+assert.equal(filterPresetsByVibe(DRUM_ERAS, "crossmash").length, 23);
+assert.equal(filterPresetsByVibe(RIFF_ERAS, "crossmash").length, 21);
 assert.ok(Object.keys(MUSICAL_KEYS).length >= 10);
 
 for (const [name, d] of Object.entries(DRUM_ERAS)) {
@@ -63,4 +64,4 @@ assert.ok(fs.existsSync(path.join(root, "manifest.webmanifest")));
 assert.ok(fs.existsSync(path.join(root, "sw.js")));
 assert.ok(fs.existsSync(path.join(root, "capacitor.config.json")));
 
-console.log("ALL 2-IN-1 PHONE STUDIO TESTS PASSED! (20 Drum Eras x 18 Riff Eras = 360 Cross-Mash combos, Metal Pack, YIN DSP, Lyrics, Offline PWA)");
+console.log("ALL PHONE STUDIO TESTS PASSED! (23 Drum Eras x 21 Riff Eras = 483 Cross-Mash combos, Metal + Bush Doof Packs, YIN DSP, Offline PWA)");

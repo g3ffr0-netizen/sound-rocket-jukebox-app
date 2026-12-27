@@ -127,6 +127,13 @@ html, body {
   box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
 }
 
+.vibe-btn.active[data-vibe="doof"] {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  border-color: #a7f3d0;
+  color: #022c22;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.55);
+}
+
 .vibe-btn.active[data-vibe="crossmash"] {
   background: linear-gradient(135deg, #ec4899, #8b5cf6, #f59e0b);
   border-color: #fbcfe8;
@@ -261,6 +268,7 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
 .sfx-scratch { background: linear-gradient(135deg, #8b5cf6, #5b21b6); border-color: #ddd6fe; color: #fff; }
 .sfx-clap { background: linear-gradient(135deg, #10b981, #047857); border-color: #a7f3d0; color: #052e16; }
 .sfx-subdrop { background: linear-gradient(135deg, #dc2626, #450a0a); border-color: #fca5a5; color: #fff; }
+.sfx-laser { background: linear-gradient(135deg, #10b981, #0ea5e9); border-color: #a7f3d0; color: #022c22; }
 
 /* 16-Step Sequencer */
 .seq-wrap {
