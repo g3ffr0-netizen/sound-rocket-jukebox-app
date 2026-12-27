@@ -440,6 +440,31 @@ export class CrossMashAudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
       o.connect(lp); lp.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 0.36);
+    } else if (type === "kookabell") {
+      // 🐦 THE KOOKABELL: Aussie Kookaburra "koo-koo-ka-ka-HA-HA-HA!" laugh fused with a metallic cowbell!
+      const notes = [
+        [0.00, 620, 740, 0.09],
+        [0.10, 680, 820, 0.09],
+        [0.20, 780, 960, 0.08],
+        [0.29, 980, 1280, 0.09],
+        [0.39, 1260, 960, 0.09],
+        [0.49, 1180, 860, 0.09],
+        [0.59, 1040, 720, 0.11],
+        [0.71, 880, 560, 0.14],
+      ];
+      notes.forEach(([off, f1, f2, dur], idx) => {
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f1, t + off);
+        o.frequency.exponentialRampToValueAtTime(f2, t + off + dur);
+        bp.type = "bandpass"; bp.frequency.value = (f1 + f2) * 0.65; bp.Q.value = 3.2;
+        g.gain.setValueAtTime(0.0001, t + off);
+        g.gain.linearRampToValueAtTime(0.42, t + off + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+        o.connect(bp); bp.connect(g); g.connect(dest);
+        o.start(t + off); o.stop(t + off + dur + 0.01);
+        if (idx % 2 === 0) this.trigCowbell(ctx, dest, t + off, false);
+      });
     }
   }
 

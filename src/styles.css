@@ -269,6 +269,7 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
 .sfx-clap { background: linear-gradient(135deg, #10b981, #047857); border-color: #a7f3d0; color: #052e16; }
 .sfx-subdrop { background: linear-gradient(135deg, #dc2626, #450a0a); border-color: #fca5a5; color: #fff; }
 .sfx-laser { background: linear-gradient(135deg, #10b981, #0ea5e9); border-color: #a7f3d0; color: #022c22; }
+.sfx-kookabell { background: linear-gradient(135deg, #f59e0b, #78350f); border-color: #fde68a; color: #fff; }
 
 /* 16-Step Sequencer */
 .seq-wrap {

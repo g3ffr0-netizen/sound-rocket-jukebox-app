@@ -403,10 +403,10 @@ document.getElementById("chkLoopClick").addEventListener("change", (e) => { loop
 document.getElementById("btnLoopClearAll").addEventListener("click", () => { looper.clearAll(); loopStatus.textContent = "All 4 tracks cleared!"; });
 document.getElementById("btnLoopBounce").addEventListener("click", async () => {
   try {
-    loopStatus.textContent = "Bouncing Four Materix Mix (.WAV)...";
+    loopStatus.textContent = "Bouncing Four Matetrix Mix (.WAV)...";
     const res = await looper.bounceWav();
-    downloadBlob(res.blob, `the_four_materix_${engine.bpm}bpm.wav`);
-    loopStatus.textContent = `✅ Downloaded Four Materix Mix (${res.duration.toFixed(1)}s stereo .WAV)!`;
+    downloadBlob(res.blob, `the_four_matetrix_${engine.bpm}bpm.wav`);
+    loopStatus.textContent = `✅ Downloaded Four Matetrix Mix (${res.duration.toFixed(1)}s stereo .WAV)!`;
   } catch (err) {
     loopStatus.textContent = err.message;
   }
