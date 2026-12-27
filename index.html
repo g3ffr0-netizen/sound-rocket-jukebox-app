@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🚀 Sound Rocket &amp; Pub Jukebox 🪩</div>
-        <div class="brand-sub">All-Ages Phone Studio · Clean Audio v7 · Rocket · Jukebox · Metal · Bush Doof</div>
+        <div class="brand-sub">All-Ages Phone Studio · Clean Audio v8 · Tap any ? for instant help</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -45,19 +45,19 @@
 
       <div class="grid-2">
         <div class="field">
-          <label for="drumSel">1. Drum Era (Beat)</label>
+          <label for="drumSel">1. Drum Era (Beat) <button class="help-q" type="button" data-tip="Drum Era: Picks the drum beat pattern and starting speed (BPM). Switch worlds at the top to see Hip-Hop, Pub Rock, Metal, Bush Doof, or ALL 23!">?</button></label>
           <select id="drumSel"></select>
         </div>
         <div class="field">
-          <label for="riffSel">2. Melody / Riff Era</label>
+          <label for="riffSel">2. Melody / Riff Era <button class="help-q" type="button" data-tip="Melody / Riff Era: Picks the bassline and main instrument. You can mix &amp; match ANY instrument era on top of ANY drum beat!">?</button></label>
           <select id="riffSel"></select>
         </div>
         <div class="field">
-          <label for="keySel">3. Musical Key</label>
+          <label for="keySel">3. Musical Key <button class="help-q" type="button" data-tip="Musical Key: Sets the pitch scale for your bass, chords, and Vocal Booth Auto-Tune so everything stays in tune together.">?</button></label>
           <select id="keySel"></select>
         </div>
         <div class="field">
-          <label for="dropSel">4. Live Breakdown</label>
+          <label for="dropSel">4. Live Breakdown <button class="help-q" type="button" data-tip="Live Breakdown: Switch this WHILE the beat is playing to drop into Pub Clap-Along, Half-Time Heavy Drop, Riff Solo, or an Acapella punchline stop!">?</button></label>
           <select id="dropSel">
             <option value="none">Full Band / Beat</option>
             <option value="clap_along">👏 PUB CLAP-ALONG</option>
@@ -70,21 +70,21 @@
 
       <div class="grid-4">
         <div class="sbox">
-          <div class="smeta"><span>Tempo (BPM)</span><strong id="bpmVal">132</strong></div>
+          <div class="smeta"><span>Tempo (BPM) <button class="help-q" type="button" data-tip="Tempo (BPM): Speed of your beat. 85–112 = chill/country; 120–130 = disco &amp; pub rock; 140+ = drill, psytrance, and metal!">?</button></span><strong id="bpmVal">132</strong></div>
           <input id="bpmSlider" type="range" min="70" max="168" value="132" />
         </div>
         <div class="sbox">
-          <div class="smeta"><span>808 Grit / Amp Crunch</span><strong id="gritVal">45%</strong></div>
+          <div class="smeta"><span>808 Grit / Crunch <button class="help-q" type="button" data-tip="808 Grit / Amp Crunch: Adds warm tube punch so deep bass and guitars cut clearly through small phone speakers.">?</button></span><strong id="gritVal">45%</strong></div>
           <input id="gritSlider" type="range" min="0" max="100" value="45" />
         </div>
         <div class="sbox">
-          <div class="smeta"><span>Swing Pocket</span><strong id="swingVal">10%</strong></div>
+          <div class="smeta"><span>Swing Pocket <button class="help-q" type="button" data-tip="Swing Pocket: Shifts off-beat notes slightly for a human head-nod groove instead of stiff robot timing.">?</button></span><strong id="swingVal">10%</strong></div>
           <input id="swingSlider" type="range" min="0" max="35" value="10" />
         </div>
       </div>
 
       <div>
-        <div class="hint" style="margin-bottom:6px;font-weight:800;color:#fde68a;">LIVE DJ &amp; PUB SFX PADS (Tap Anytime!):</div>
+        <div class="hint" style="margin-bottom:6px;font-weight:800;color:#fde68a;">LIVE DJ &amp; PUB SFX PADS <button class="help-q" type="button" data-tip="Live SFX Pads: Slam these anytime — even while the beat is playing — for Cowbell, Airhorn, Drill Siren, Party Whistle, Vinyl Scratch, Sub-Drop, or Laser Zap!">?</button></div>
         <div class="sfx-grid">
           <button class="sfx-btn sfx-cowbell" data-sfx="cowbell" type="button">🔔 COWBELL</button>
           <button class="sfx-btn sfx-horn" data-sfx="horn" type="button">📣 AIRHORN</button>
@@ -98,7 +98,7 @@
       </div>
 
       <div class="seq-wrap">
-        <div class="hint" style="margin-bottom:8px;">16-Step Cross-Mash Sequencer (Tap pads to customize!)</div>
+        <div class="hint" style="margin-bottom:8px;">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Each row is an instrument (Kick, Snare, Hat, Cowbell, Bass, Riff) and each square is 1 step. Tap any square to turn that hit ON or OFF!">?</button></div>
         <div id="seqGrid"></div>
       </div>
 
@@ -190,7 +190,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
 
       <div class="grid-2">
         <div class="field">
-          <label for="fxMode">Voice FX / Enhancer</label>
+          <label for="fxMode">Voice FX / Enhancer <button class="help-q" type="button" data-tip="Voice FX: Transforms your recorded voice — try Pub Crowd Singalong (sounds like 10 mates!), Metal Scream Overdrive, or $1k Studio Mic.">?</button></label>
           <select id="fxMode">
             <option value="pub_crowd">🍺 Pub Crowd Singalong (10 Mates at Bar)</option>
             <option value="metal_scream">🤘 Metal Scream / Overdrive Megaphone</option>
@@ -203,7 +203,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
           </select>
         </div>
         <div class="field">
-          <label for="atStrength">Scale-Lock Auto-Tune</label>
+          <label for="atStrength">Scale-Lock Auto-Tune <button class="help-q" type="button" data-tip="Scale-Lock Auto-Tune: Automatically snaps your vocal notes to the beat's musical key — crank to 100% for the classic Cher / Travis Scott sound!">?</button></label>
           <select id="atStrength">
             <option value="0">Off (Raw Voice)</option>
             <option value="0.45">Subtle Polish (45%)</option>
@@ -223,7 +223,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
           <input id="bVolSlider" type="range" min="0" max="130" value="80" />
         </div>
         <div class="sbox">
-          <div class="smeta"><span>AirPods Sync Offset</span><strong id="syncVal">0 ms</strong></div>
+          <div class="smeta"><span>AirPods Sync Offset <button class="help-q" type="button" data-tip="AirPods Sync Offset: Bluetooth headphones add slight delay. Slide negative (e.g. -80 ms) if your voice feels slightly late behind the beat!">?</button></span><strong id="syncVal">0 ms</strong></div>
           <input id="syncSlider" type="range" min="-250" max="250" step="10" value="0" />
         </div>
       </div>
@@ -235,7 +235,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
   <!-- TAB 4: ZERO-RELOAD FOUR MATERIX LOOPER -->
   <section id="tab-looper" class="tab-panel">
     <div class="card">
-      <h2 class="section-title">🐇 The Four Materix (Zero-Reload Live Looper)</h2>
+      <h2 class="section-title">🐇 The Four Materix (Zero-Reload Live Looper) <button class="help-q" type="button" data-tip="The Four Materix: Tap Record on Track 1 (beatbox, guitar riff, or table beat) — it auto-trims and loops instantly! Pass the phone to Mate 2, 3 &amp; 4 to stack layers live, then tap glowing pads to mute/unmute.">?</button></h2>
       <p class="hint">Welcome to the rabbit hole! Record Mate 1 → it loops instantly with <strong>zero page reload</strong> while you pass the phone to Mate 2, 3 &amp; 4! Tap glowing pads live to mute/unmute.</p>
 
       <div class="btn-row">
@@ -332,6 +332,12 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
       <button id="btnClosePass" class="btn" type="button">Close</button>
     </div>
   </div>
+</div>
+
+<!-- FLOATING PLAIN-ENGLISH ? TIP TOAST -->
+<div id="tipToast" class="tip-toast" role="status" aria-live="polite">
+  <span id="tipText"></span>
+  <button id="btnCloseTip" class="tip-close" type="button" aria-label="Close tip">✕</button>
 </div>
 
 <script type="module" src="src/app.js"></script>

@@ -59,6 +59,7 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 assert.ok(!/https?:\/\//i.test(html), "index.html must be 100% offline with zero external CDNs");
 assert.ok(html.includes("DRILL SIREN") && html.includes("COWBELL") && html.includes("WHISTLE"));
 assert.ok(html.includes("How to Make Your Own Song (Step-by-Step)"));
+assert.ok((html.match(/class="help-q"/g) || []).length >= 10, "Expected at least 10 tap-friendly ? help badges");
 assert.ok(!/in \d+ minutes/i.test(html), "Guide must not pressure beginners with time frames");
 assert.ok(fs.existsSync(path.join(root, "manifest.webmanifest")));
 assert.ok(fs.existsSync(path.join(root, "sw.js")));

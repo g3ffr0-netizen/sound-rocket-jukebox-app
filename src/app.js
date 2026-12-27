@@ -396,6 +396,30 @@ document.getElementById("btnLoopBounce").addEventListener("click", async () => {
   }
 });
 
+// Tap-friendly ? Help Badges -> Instant Floating Tip Toast
+const tipToast = document.getElementById("tipToast");
+const tipText = document.getElementById("tipText");
+let tipHideTimer = null;
+
+function showHelpTip(msg) {
+  tipText.textContent = msg;
+  tipToast.classList.add("show");
+  if (tipHideTimer) clearTimeout(tipHideTimer);
+  tipHideTimer = setTimeout(() => tipToast.classList.remove("show"), 7500);
+}
+
+document.querySelectorAll(".help-q").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showHelpTip(btn.dataset.tip || "");
+  });
+});
+document.getElementById("btnCloseTip").addEventListener("click", () => {
+  tipToast.classList.remove("show");
+  if (tipHideTimer) clearTimeout(tipHideTimer);
+});
+
 // Step-by-Step Noob Guide Modal
 const guideModal = document.getElementById("guideModal");
 document.getElementById("btnOpenGuide").addEventListener("click", () => guideModal.classList.add("open"));
