@@ -3,7 +3,7 @@ import { CrossMashAudioEngine, downloadBlob } from "./audio-engine.js";
 import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
-import { ARRANGEMENT_PRESETS, getTotalArrangementBars } from "./arranger.js";
+import { ARRANGEMENT_PRESETS, getTotalArrangementBars, getStageTimeRange } from "./arranger.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -43,8 +43,27 @@ const teleEditor = document.getElementById("teleEditor");
 const aiOut = document.getElementById("aiOut");
 const optBtnRow = document.getElementById("optBtnRow");
 
-const btnRecVocal = document.getElementById("btnRecVocal");
-const btnPlayMix = document.getElementById("btnPlayMix");
+const btnOpenRecOverlay = document.getElementById("btnOpenRecOverlay");
+const btnPlayFullSong = document.getElementById("btnPlayFullSong");
+const songMixProg = document.getElementById("songMixProg");
+const sectionMixList = document.getElementById("sectionMixList");
+const sfxOverdubCount = document.getElementById("sfxOverdubCount");
+const recOverlay = document.getElementById("recOverlay");
+const ovStageBadge = document.getElementById("ovStageBadge");
+const ovCue = document.getElementById("ovCue");
+const ovLyrics = document.getElementById("ovLyrics");
+const ovNext = document.getElementById("ovNext");
+const ovBarLabel = document.getElementById("ovBarLabel");
+const ovBarCount = document.getElementById("ovBarCount");
+const ovBarFill = document.getElementById("ovBarFill");
+const btnOverlayBigRec = document.getElementById("btnOverlayBigRec");
+const ovBigMain = document.getElementById("ovBigMain");
+const ovBigSub = document.getElementById("ovBigSub");
+const ovPostActions = document.getElementById("ovPostActions");
+const btnOvHear = document.getElementById("btnOvHear");
+const btnOvRedo = document.getElementById("btnOvRedo");
+const btnOvNext = document.getElementById("btnOvNext");
+const btnCloseOverlay = document.getElementById("btnCloseOverlay");
 const btnBounceHit = document.getElementById("btnBounceHit");
 const boothStatus = document.getElementById("boothStatus");
 
@@ -152,10 +171,12 @@ function renderStageStrips(info = engine.getStageInfo(0)) {
       const btn = document.createElement("button");
       btn.type = "button";
       const active = idx === info.stageIndex;
-      btn.className = `stage-pill${active ? " active" : ""}`;
+      const recorded = !!booth.getSectionTake(stg.id);
+      btn.className = `stage-pill${active ? " active" : ""}${recorded ? " recorded" : ""}`;
       const sub = preset.loopSingle ? "Looping" : (active && engine.isPlaying ? `Bar ${info.barInStage} of ${info.barsInStage}` : `${stg.bars} Bars`);
-      btn.innerHTML = `<span>${stg.name}</span><small>${sub}</small>`;
+      btn.innerHTML = `<span>${recorded ? "✅ " : ""}${stg.name}</span><small>${sub}</small>`;
       btn.addEventListener("click", () => {
+        booth.activeSectionId = stg.id;
         engine.jumpToStage(idx);
         const si = engine.getStageInfo(engine.barCount);
         renderStageStrips(si);
@@ -169,6 +190,16 @@ function renderStageStrips(info = engine.getStageInfo(0)) {
   stageCounter.textContent = preset.loopSingle
     ? `Free Loop · Bar ${info.barInStage}`
     : `${info.short} · Bar ${info.barInSong} / ${info.totalBars}`;
+  const activeStg = preset.stages.find((s) => s.id === booth.activeSectionId) || preset.stages[0];
+  if (btnOpenRecOverlay) {
+    btnOpenRecOverlay.textContent = booth.getSectionTake(activeStg.id)
+      ? `🔄 RE-RECORD: ${activeStg.name.toUpperCase()} (Saved ✅)`
+      : `🔴 HIT HERE TO RECORD SECTION: ${activeStg.name.toUpperCase()}`;
+  }
+  if (btnPlayFullSong && !booth.isPlayingFullSong) {
+    btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey)} Bars)`;
+  }
+  renderSectionMixList();
   btnExportBeat.textContent = preset.loopSingle ? "⬇ 8-Bar Beat (.WAV)" : `⬇ ${getTotalArrangementBars(engine.arrangementKey)}-Bar Full Song Beat (.WAV)`;
 }
 
@@ -181,6 +212,7 @@ Object.entries(ARRANGEMENT_PRESETS).forEach(([k, p]) => {
 });
 arrangeSel.addEventListener("change", () => {
   engine.setArrangement(arrangeSel.value);
+  booth.activeSectionId = (ARRANGEMENT_PRESETS[arrangeSel.value] || ARRANGEMENT_PRESETS.standard).stages[0].id;
   const si = engine.getStageInfo(0);
   renderStageStrips(si);
   if (kTag) kTag.textContent = si.cue;
@@ -320,37 +352,203 @@ document.querySelectorAll("[data-load-opt]").forEach((b) => {
 
 document.getElementById("btnSyncTele").addEventListener("click", refreshTeleLines);
 
-// Vocal Booth
+// Vocal Booth: section-by-section recorder + full-song mixer
 document.getElementById("chkCountIn").addEventListener("change", (e) => {
   booth.countInEnabled = e.target.checked;
 });
 
-btnRecVocal.addEventListener("click", async () => {
-  await booth.toggleRecord(
-    (msg) => {
-      boothStatus.textContent = msg;
-      btnRecVocal.textContent = booth.isCountingIn
-        ? "✕ Cancel Count-In"
-        : booth.isRecording
-        ? "■ Stop Recording"
-        : "● Record Over Beat";
-      btnRecVocal.classList.toggle("recording", booth.isRecording || booth.isCountingIn);
-    },
-    () => {
-      btnRecVocal.textContent = "● Record Over Beat";
-      btnRecVocal.classList.remove("recording");
-      btnPlayMix.disabled = false;
-      btnBounceHit.disabled = false;
-      refreshTeleLines();
-    },
-    (cueText) => {
-      if (cueText === null) {
-        refreshTeleLines();
-      } else {
-        boothCurr.textContent = cueText;
+function activePreset() {
+  return ARRANGEMENT_PRESETS[engine.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+}
+function idleInfo() {
+  const r = getStageTimeRange(engine.arrangementKey, booth.activeSectionId, engine.bpm);
+  return engine.getStageInfo(r.startBar);
+}
+function refreshStageUi() {
+  renderStageStrips(idleInfo());
+}
+
+function renderSectionMixList() {
+  if (!sectionMixList) return;
+  sectionMixList.innerHTML = "";
+  activePreset().stages.forEach((stg) => {
+    const take = booth.getSectionTake(stg.id);
+    const row = document.createElement("div");
+    row.className = "sec-mix-row";
+    const name = document.createElement("div");
+    name.className = "sec-name";
+    name.innerHTML = `${stg.name}<small>${stg.bars} bars · ${take ? `✅ ${take.duration.toFixed(1)}s${take.muted ? " (muted)" : ""}` : "Beat only"}</small>`;
+    row.appendChild(name);
+
+    const mk = (label, fn, disabled = false) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = label;
+      b.disabled = disabled;
+      b.addEventListener("click", fn);
+      row.appendChild(b);
+    };
+    mk(take ? "🔄 Redo" : "🔴 Rec", () => openRecOverlay(stg.id));
+    mk("▶ Solo", () => {
+      if (booth.isPlaying) { booth.stopMix(); return; }
+      booth.previewSection(stg.id, () => {});
+    }, false);
+    mk(take && take.muted ? "🔊 On" : "🔇 Mute", () => { booth.setSectionMuted(stg.id, !take.muted); refreshStageUi(); }, !take);
+    mk("✕", () => { booth.clearSectionTake(stg.id); refreshStageUi(); }, !take);
+    sectionMixList.appendChild(row);
+  });
+}
+
+// ---- Giant Section Record Overlay ----
+let ovStageId = "intro";
+
+function setBigState(state, main, sub) {
+  btnOverlayBigRec.className = `ov-big-btn ${state}`;
+  if (main) ovBigMain.textContent = main;
+  if (sub !== undefined) ovBigSub.textContent = sub;
+}
+
+function syncOverlayHeader(stageId) {
+  const preset = activePreset();
+  const idx = Math.max(0, preset.stages.findIndex((s) => s.id === stageId));
+  const stg = preset.stages[idx];
+  ovStageId = stg.id;
+  booth.activeSectionId = stg.id;
+  ovStageBadge.textContent = `SECTION ${idx + 1} OF ${preset.stages.length} · ${stg.name.toUpperCase()} (${stg.bars} BARS)`;
+  ovCue.textContent = stg.cue;
+  const n = preset.stages.length;
+  let lines = teleLines.slice();
+  if (lines.length > 4) {
+    const per = Math.ceil(lines.length / n);
+    lines = lines.slice(idx * per, idx * per + per);
+  }
+  ovLyrics.textContent = lines.length ? lines.join("\n") : "Sing or rap whatever you like for this section!";
+  ovNext.textContent = "";
+  ovBarLabel.textContent = "Ready to record this section";
+  ovBarCount.textContent = `0 / ${stg.bars} Bars`;
+  ovBarFill.style.width = "0%";
+  const next = preset.stages[idx + 1];
+  btnOvNext.textContent = next ? `➡ Next: ${next.short}` : "🎧 Done — Mix Full Song";
+}
+
+function openRecOverlay(stageId) {
+  engine.stop();
+  booth.stopMix();
+  resetFullSongButton();
+  syncOverlayHeader(stageId);
+  ovPostActions.style.display = "none";
+  setBigState("ready", "🔴 HIT HERE TO RECORD", "1-2-3-4 Drummer Count-In → Auto-stops when section finishes");
+  ovStatus.textContent = "Pop headphones on so the beat stays clean in your mic!";
+  recOverlay.classList.add("open");
+  refreshStageUi();
+}
+
+function closeRecOverlay() {
+  if (booth.isRecording || booth.isCountingIn) booth.recordSection(ovStageId, {});
+  booth.stopMix();
+  recOverlay.classList.remove("open");
+  refreshStageUi();
+}
+
+function startOverlayRecording() {
+  const preset = activePreset();
+  const stg = preset.stages.find((s) => s.id === ovStageId) || preset.stages[0];
+  ovPostActions.style.display = "none";
+  booth.recordSection(ovStageId, {
+    onStatus: (m) => { ovStatus.textContent = m; },
+    onCountIn: (t) => {
+      if (t === null) setBigState("ready", "🔴 HIT HERE TO RECORD", "1-2-3-4 Drummer Count-In → Auto-stops when section finishes");
+      else if (t.startsWith("🥁")) setBigState("countin", t, "Get ready...");
+      else {
+        setBigState("recording", `🎤 RECORDING — TAP HERE TO FINISH`, stg.name);
+        ovBarLabel.textContent = "Recording...";
       }
-    }
-  );
+    },
+    onBarProgress: (p) => {
+      ovBarFill.style.width = `${p.pct.toFixed(1)}%`;
+      ovBarCount.textContent = `${p.barInStage} / ${p.barsInStage} Bars`;
+    },
+    onDone: () => {
+      setBigState("saved", `✅ ${stg.name.toUpperCase()} SAVED!`, "Hear it, redo it, or move on");
+      ovBarFill.style.width = "100%";
+      ovBarLabel.textContent = "Section saved";
+      ovPostActions.style.display = "grid";
+      refreshStageUi();
+    },
+  });
+}
+
+btnOverlayBigRec.addEventListener("click", startOverlayRecording);
+btnOvRedo.addEventListener("click", () => { setBigState("ready", "🔴 HIT HERE TO RECORD", ""); startOverlayRecording(); });
+btnOvHear.addEventListener("click", () => {
+  if (booth.isPlaying) { booth.stopMix(); btnOvHear.textContent = "▶ Hear My Take"; return; }
+  btnOvHear.textContent = "■ Stop";
+  booth.previewSection(ovStageId, () => { btnOvHear.textContent = "▶ Hear My Take"; });
+});
+btnOvNext.addEventListener("click", () => {
+  booth.stopMix();
+  btnOvHear.textContent = "▶ Hear My Take";
+  const preset = activePreset();
+  const idx = preset.stages.findIndex((s) => s.id === ovStageId);
+  const next = preset.stages[idx + 1];
+  if (next) openRecOverlay(next.id);
+  else {
+    recOverlay.classList.remove("open");
+    boothStatus.textContent = "🎧 All sections done — tap ▶ Play Full Song!";
+    refreshStageUi();
+  }
+});
+btnCloseOverlay.addEventListener("click", closeRecOverlay);
+btnOpenRecOverlay.addEventListener("click", () => openRecOverlay(booth.activeSectionId));
+
+// ---- Full song playback, SFX overdubs, bounce ----
+function resetFullSongButton() {
+  btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey)} Bars)`;
+  btnPlayFullSong.classList.remove("playing");
+  songMixProg.style.width = "0%";
+}
+
+function updateSfxCount() {
+  sfxOverdubCount.textContent = `${booth.sfxEvents.length} SFX Stamped`;
+}
+
+btnPlayFullSong.addEventListener("click", () => {
+  if (booth.isPlayingFullSong) {
+    booth.stopMix();
+    resetFullSongButton();
+    refreshStageUi();
+    return;
+  }
+  btnPlayFullSong.textContent = "■ Stop Full Song";
+  btnPlayFullSong.classList.add("playing");
+  let lastKey = "";
+  booth.playFullSong({
+    onProgress: (p) => {
+      songMixProg.style.width = `${p.pct.toFixed(1)}%`;
+      const key = `${p.stageInfo.stageIndex}-${p.stageInfo.barInStage}`;
+      if (key !== lastKey) {
+        lastKey = key;
+        renderStageStrips(p.stageInfo);
+        const tag = `🎤 ${p.stageInfo.name.toUpperCase()} (BAR ${p.stageInfo.barInStage}/${p.stageInfo.barsInStage}) — ${p.stageInfo.cue}`;
+        if (boothTag) boothTag.textContent = tag;
+        if (kTag) kTag.textContent = tag;
+      }
+    },
+    onEnded: () => { resetFullSongButton(); refreshStageUi(); boothStatus.textContent = "Full song finished!"; },
+  });
+});
+
+document.getElementById("chkSfxOverdub").addEventListener("change", (e) => { booth.sfxOverdubEnabled = e.target.checked; });
+document.getElementById("btnClearSfx").addEventListener("click", () => { booth.clearSfxEvents(); updateSfxCount(); });
+document.querySelectorAll(".booth-sfx").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const res = booth.stampLiveSfx(btn.dataset.sfx);
+    updateSfxCount();
+    boothStatus.textContent = res.stamped
+      ? `🔥 Stamped ${btn.textContent} at ${res.timeSec.toFixed(1)}s into your song!`
+      : `Previewed ${btn.textContent} (hit ▶ Play Full Song to stamp it in!)`;
+  });
 });
 
 document.getElementById("fxMode").addEventListener("change", (e) => { booth.voiceFx = e.target.value; });
@@ -368,28 +566,13 @@ document.getElementById("syncSlider").addEventListener("input", (e) => {
   document.getElementById("syncVal").textContent = `${e.target.value} ms`;
 });
 
-btnPlayMix.addEventListener("click", () => {
-  if (booth.isPlaying) {
-    booth.stopMix();
-    btnPlayMix.textContent = "▶ Play Beat + Vocal";
-    btnPlayMix.classList.remove("playing");
-  } else {
-    booth.playMix(() => {
-      btnPlayMix.textContent = "▶ Play Beat + Vocal";
-      btnPlayMix.classList.remove("playing");
-    });
-    btnPlayMix.textContent = "■ Stop Mix";
-    btnPlayMix.classList.add("playing");
-  }
-});
-
 btnBounceHit.addEventListener("click", async () => {
   btnBounceHit.disabled = true;
-  boothStatus.textContent = "Bouncing Master Hit (.WAV)...";
+  boothStatus.textContent = "Bouncing Full Song (.WAV)...";
   try {
-    const res = await booth.bounceMasterWav();
-    downloadBlob(res.blob, `song_lab_master_${engine.bpm}bpm.wav`);
-    boothStatus.textContent = `✅ Master Hit downloaded (${res.duration.toFixed(1)}s stereo .WAV)!`;
+    const res = await booth.bounceFullSongWav();
+    downloadBlob(res.blob, `song_lab_full_song_${engine.arrangementKey}_${engine.bpm}bpm.wav`);
+    boothStatus.textContent = `✅ Full song downloaded (${res.duration.toFixed(1)}s, ${res.vocalSections} vocal section(s), ${res.sfxCount} SFX)!`;
   } catch (err) {
     boothStatus.textContent = "Bounce error: " + err.message;
   } finally {

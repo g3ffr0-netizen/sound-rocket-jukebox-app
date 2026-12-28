@@ -378,8 +378,10 @@ export class CrossMashAudioEngine {
   // 6 Live Instant Mash SFX (Cowbell, Airhorn, Drill/Dub Siren, Party Whistle, Vinyl Scratch, Crowd Clap)
   playSfx(type) {
     const ctx = this.ensureContext();
-    const dest = this.masterGain;
-    const t = ctx.currentTime + 0.01;
+    this.triggerSfxAt(ctx, this.masterGain, type, ctx.currentTime + 0.01);
+  }
+
+  triggerSfxAt(ctx, dest, type, t) {
     if (type === "cowbell") {
       this.trigCowbell(ctx, dest, t, true);
     } else if (type === "horn") {

@@ -5,6 +5,7 @@
 
 import { encodeAudioBufferToWavBlob } from "./audio-engine.js";
 import { detectSupportedRecorderMime } from "./looper-engine.js";
+import { ARRANGEMENT_PRESETS, getStageTimeRange, getTotalArrangementBars } from "./arranger.js";
 
 export function detectPitchYIN(frame, sr, minHz = 78, maxHz = 520) {
   const half = Math.floor(frame.length / 2);
@@ -111,7 +112,30 @@ export class VocalBoothEngine {
     this.vocalVol = 1.05;
     this.beatVol = 0.80;
     this.syncMs = 0;
+
+    // Section-by-section recording + full-song mixer state
+    this.sectionTakes = {};
+    this.activeSectionId = "intro";
+    this.sfxEvents = [];
+    this.sfxOverdubEnabled = true;
+    this.activeSources = [];
+    this.mixMasterGain = null;
+    this.playheadTimer = null;
+    this.autoStopTimer = null;
+    this.progressTimer = null;
+    this.fullSongStartCtxTime = 0;
+    this.fullSongTotalSec = 0;
+    this.isPlayingFullSong = false;
   }
+
+  // ---- Pure state helpers ----
+  getSectionTake(stageId) { return this.sectionTakes[stageId] || null; }
+  setSectionMuted(stageId, muted) { if (this.sectionTakes[stageId]) this.sectionTakes[stageId].muted = !!muted; }
+  clearSectionTake(stageId) { delete this.sectionTakes[stageId]; }
+  hasAnyTake() { return Object.keys(this.sectionTakes).length > 0 || !!this.rawVocalBuf; }
+  getRecordedSectionIds() { return Object.keys(this.sectionTakes); }
+  addSfxEvent(sfxType, timeSec) { this.sfxEvents.push({ sfxType, timeSec: Math.max(0, Number(timeSec) || 0) }); }
+  clearSfxEvents() { this.sfxEvents = []; }
 
   _playStickClick(ctx, t, accent = false) {
     // Crisp wooden drumstick count-in click (1-2-3-4!)
@@ -138,9 +162,19 @@ export class VocalBoothEngine {
     this.countInTimers.forEach((id) => clearTimeout(id));
     this.countInTimers = [];
     this.isCountingIn = false;
+    if (this.autoStopTimer) { clearTimeout(this.autoStopTimer); this.autoStopTimer = null; }
+  }
+
+  _clearRecTimers() {
+    if (this.autoStopTimer) { clearTimeout(this.autoStopTimer); this.autoStopTimer = null; }
+    if (this.progressTimer) { clearInterval(this.progressTimer); this.progressTimer = null; }
   }
 
   async toggleRecord(onStatus, onDone, onCountIn) {
+    return this.recordSection(this.activeSectionId, { onStatus, onDone, onCountIn });
+  }
+
+  async recordSection(stageId, { onStatus, onDone, onCountIn, onBarProgress } = {}) {
     const ctx = this.engine.ensureContext();
     if (this.isCountingIn) {
       this._cancelCountIn();
@@ -167,6 +201,12 @@ export class VocalBoothEngine {
       return;
     }
 
+    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm);
+    this.activeSectionId = range.stageId;
+    this.stopMix();
+    this.engine.stop();
+    this.engine.jumpToStage(range.stageIndex);
+
     const mime = detectSupportedRecorderMime();
     this.chunks = [];
     this.recorder = mime ? new MediaRecorder(this.mediaStream, { mimeType: mime }) : new MediaRecorder(this.mediaStream);
@@ -177,6 +217,7 @@ export class VocalBoothEngine {
 
     this.recorder.onstop = async () => {
       this.isRecording = false;
+      this._clearRecTimers();
       this.engine.stop();
       if (this.mediaStream) {
         this.mediaStream.getTracks().forEach((t) => t.stop());
@@ -185,9 +226,11 @@ export class VocalBoothEngine {
       try {
         const blob = new Blob(this.chunks, { type: mime || "audio/webm" });
         const arr = await blob.arrayBuffer();
-        this.rawVocalBuf = await ctx.decodeAudioData(arr.slice(0));
-        if (onStatus) onStatus(`✅ Vocal take ready (${this.rawVocalBuf.duration.toFixed(1)}s)! Pick Auto-Tune / Pub FX & hit Play Mix!`);
-        if (onDone) onDone(this.rawVocalBuf);
+        const buffer = await ctx.decodeAudioData(arr.slice(0));
+        this.rawVocalBuf = buffer;
+        this.sectionTakes[range.stageId] = { buffer, duration: buffer.duration, muted: false, volume: 1.0 };
+        if (onStatus) onStatus(`✅ ${range.name} saved (${buffer.duration.toFixed(1)}s)!`);
+        if (onDone) onDone(buffer, range);
       } catch (err) {
         if (onStatus) onStatus("Could not decode vocal recording: " + err.message);
       }
@@ -196,10 +239,23 @@ export class VocalBoothEngine {
     const beginRecordingNow = () => {
       this._cancelCountIn();
       this.isRecording = true;
-      if (!this.engine.isPlaying) this.engine.start();
+      this.engine.start();
       this.recorder.start();
-      if (onCountIn) onCountIn("🎤 GO! SING / RAP NOW!");
-      if (onStatus) onStatus("● Recording vocal take over your beat... tap again to stop!");
+      const t0 = performance.now();
+      const loopMode = !!(ARRANGEMENT_PRESETS[this.engine.arrangementKey] || {}).loopSingle;
+      if (onCountIn) onCountIn("🎤 GO! SING NOW!");
+      if (onStatus) onStatus(`● Recording ${range.name} over your beat... tap again to finish!`);
+      this.progressTimer = setInterval(() => {
+        const el = (performance.now() - t0) / 1000;
+        const barInStage = Math.min(range.bars, Math.floor(el / range.barSec) + 1);
+        const pct = Math.min(100, (el / range.durSec) * 100);
+        if (onBarProgress) onBarProgress({ barInStage, barsInStage: range.bars, pct, elapsedSec: el });
+      }, 80);
+      if (!loopMode) {
+        this.autoStopTimer = setTimeout(() => {
+          if (this.recorder && this.recorder.state === "recording") this.recorder.stop();
+        }, (range.durSec + 0.30) * 1000);
+      }
     };
 
     if (!this.countInEnabled) {
@@ -230,13 +286,13 @@ export class VocalBoothEngine {
     this.countInTimers.push(goId);
   }
 
-  _wireFx(ctx, vocalBuf, dest, startAt) {
+  _wireFx(ctx, vocalBuf, dest, startAt, volScale = 1.0, maxDurSec = null) {
     const src = ctx.createBufferSource();
     src.buffer = vocalBuf;
     if (this.voiceFx === "deep_drill") src.playbackRate.value = 0.84;
 
     const outG = ctx.createGain();
-    outG.gain.value = this.vocalVol;
+    outG.gain.value = this.vocalVol * volScale;
 
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
@@ -278,8 +334,14 @@ export class VocalBoothEngine {
 
     outG.connect(dest);
     const offSec = this.syncMs / 1000.0;
-    if (offSec >= 0) src.start(startAt + offSec);
-    else src.start(startAt, Math.min(vocalBuf.duration - 0.05, Math.abs(offSec)));
+    if (offSec >= 0) {
+      if (maxDurSec) src.start(startAt + offSec, 0, maxDurSec);
+      else src.start(startAt + offSec);
+    } else {
+      const trim = Math.min(Math.max(0, vocalBuf.duration - 0.05), Math.abs(offSec));
+      if (maxDurSec) src.start(startAt, trim, maxDurSec);
+      else src.start(startAt, trim);
+    }
     return src;
   }
 
@@ -299,12 +361,125 @@ export class VocalBoothEngine {
     }
   }
 
+  // Schedules `bars` bars of the dynamic arranged beat beginning at song bar `startBar`
+  _scheduleBeatBars(ctx, dest, startAt, startBar, bars) {
+    if (this.beatVol <= 0.01) return;
+    const bg = ctx.createGain();
+    bg.gain.value = this.beatVol;
+    bg.connect(dest);
+    const stepSec = 60.0 / this.engine.bpm / 4.0;
+    for (let i = 0; i < bars * 16; i++) {
+      const s = i % 16;
+      const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
+      const stageInfo = this.engine.getStageInfo(startBar + Math.floor(i / 16));
+      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo);
+    }
+  }
+
   stopMix() {
     this.isPlaying = false;
+    this.isPlayingFullSong = false;
+    if (this.playheadTimer) {
+      clearInterval(this.playheadTimer);
+      this.playheadTimer = null;
+    }
     if (this.activeSource) {
       try { this.activeSource.stop(); } catch (_) {}
       this.activeSource = null;
     }
+    this.activeSources.forEach((s) => { try { s.stop(); } catch (_) {} });
+    this.activeSources = [];
+    if (this.mixMasterGain) {
+      try {
+        this.mixMasterGain.gain.setValueAtTime(0, this.engine.ctx.currentTime);
+        this.mixMasterGain.disconnect();
+      } catch (_) {}
+      this.mixMasterGain = null;
+    }
+  }
+
+  _newMixBus(ctx) {
+    this.mixMasterGain = ctx.createGain();
+    this.mixMasterGain.gain.value = 1.0;
+    this.mixMasterGain.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -6;
+    comp.ratio.value = 6;
+    comp.connect(this.mixMasterGain);
+    return comp;
+  }
+
+  previewSection(stageId, onEnded) {
+    const ctx = this.engine.ensureContext();
+    this.stopMix();
+    this.engine.stop();
+    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm);
+    const isMinor = this.engine.keyName.includes("Minor");
+    const comp = this._newMixBus(ctx);
+    const startAt = ctx.currentTime + 0.06;
+    this._scheduleBeatBars(ctx, comp, startAt, range.startBar, range.bars);
+    const take = this.sectionTakes[range.stageId];
+    if (take && !take.muted) {
+      const tuned = applyAutoTuneBuffer(ctx, take.buffer, this.autoTuneStrength, 36, isMinor);
+      this.activeSources.push(this._wireFx(ctx, tuned, comp, startAt, take.volume, range.durSec + 0.35));
+    }
+    this.isPlaying = true;
+    this.playheadTimer = setTimeout(() => {
+      this.stopMix();
+      if (onEnded) onEnded();
+    }, (range.durSec + 0.45) * 1000);
+  }
+
+  playFullSong({ onProgress, onEnded } = {}) {
+    const ctx = this.engine.ensureContext();
+    this.stopMix();
+    this.engine.stop();
+    const key = this.engine.arrangementKey;
+    const preset = ARRANGEMENT_PRESETS[key] || ARRANGEMENT_PRESETS.standard;
+    const totalBars = getTotalArrangementBars(key);
+    const barSec = (60.0 / this.engine.bpm) * 4.0;
+    const totalSec = totalBars * barSec;
+    const isMinor = this.engine.keyName.includes("Minor");
+    const comp = this._newMixBus(ctx);
+    const startAt = ctx.currentTime + 0.08;
+
+    this._scheduleBeatBars(ctx, comp, startAt, 0, totalBars);
+    preset.stages.forEach((stg, idx) => {
+      const take = this.sectionTakes[stg.id];
+      if (!take || take.muted) return;
+      const r = getStageTimeRange(key, idx, this.engine.bpm);
+      const tuned = applyAutoTuneBuffer(ctx, take.buffer, this.autoTuneStrength, 36, isMinor);
+      this.activeSources.push(this._wireFx(ctx, tuned, comp, startAt + r.startSec, take.volume, r.durSec + 0.35));
+    });
+    this.sfxEvents.forEach((ev) => {
+      if (ev.timeSec < totalSec) this.engine.triggerSfxAt(ctx, comp, ev.sfxType, startAt + ev.timeSec);
+    });
+
+    this.fullSongStartCtxTime = startAt;
+    this.fullSongTotalSec = totalSec;
+    this.isPlaying = true;
+    this.isPlayingFullSong = true;
+    this.playheadTimer = setInterval(() => {
+      const elapsed = Math.max(0, ctx.currentTime - startAt);
+      const stageInfo = this.engine.getStageInfo(Math.min(totalBars - 1, Math.floor(elapsed / barSec)));
+      if (onProgress) onProgress({ elapsedSec: elapsed, totalSec, pct: Math.min(100, (elapsed / totalSec) * 100), stageInfo });
+      if (elapsed >= totalSec + 0.25) {
+        this.stopMix();
+        if (onEnded) onEnded();
+      }
+    }, 60);
+  }
+
+  stampLiveSfx(sfxType) {
+    this.engine.playSfx(sfxType);
+    if (this.isPlayingFullSong && this.sfxOverdubEnabled && this.engine.ctx) {
+      const elapsed = Math.max(0, this.engine.ctx.currentTime - this.fullSongStartCtxTime);
+      if (elapsed <= this.fullSongTotalSec) {
+        this.addSfxEvent(sfxType, elapsed);
+        return { stamped: true, timeSec: elapsed };
+      }
+    }
+    return { stamped: false };
   }
 
   playMix(onEnded) {
@@ -314,11 +489,7 @@ export class VocalBoothEngine {
     const isMinor = this.engine.keyName.includes("Minor");
     const tuned = applyAutoTuneBuffer(ctx, this.rawVocalBuf, this.autoTuneStrength, 36, isMinor);
 
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -6;
-    comp.ratio.value = 6;
-    comp.connect(ctx.destination);
-
+    const comp = this._newMixBus(ctx);
     const startAt = ctx.currentTime + 0.06;
     this._scheduleBeatForDuration(ctx, comp, startAt, tuned.duration + 0.4);
     const src = this._wireFx(ctx, tuned, comp, startAt);
@@ -330,7 +501,42 @@ export class VocalBoothEngine {
     };
   }
 
+  async bounceFullSongWav() {
+    const ctx = this.engine.ensureContext();
+    const key = this.engine.arrangementKey;
+    const preset = ARRANGEMENT_PRESETS[key] || ARRANGEMENT_PRESETS.standard;
+    const totalBars = getTotalArrangementBars(key);
+    const barSec = (60.0 / this.engine.bpm) * 4.0;
+    const totalSec = totalBars * barSec;
+    const isMinor = this.engine.keyName.includes("Minor");
+    const sr = 44100;
+    const dur = totalSec + 0.75;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OAC(2, Math.ceil(dur * sr), sr);
+    const comp = off.createDynamicsCompressor();
+    comp.threshold.value = -5;
+    comp.ratio.value = 7;
+    comp.connect(off.destination);
+
+    this._scheduleBeatBars(off, comp, 0.04, 0, totalBars);
+    let vocalSections = 0;
+    preset.stages.forEach((stg, idx) => {
+      const take = this.sectionTakes[stg.id];
+      if (!take || take.muted) return;
+      const r = getStageTimeRange(key, idx, this.engine.bpm);
+      const tuned = applyAutoTuneBuffer(ctx, take.buffer, this.autoTuneStrength, 36, isMinor);
+      this._wireFx(off, tuned, comp, 0.04 + r.startSec, take.volume, r.durSec + 0.35);
+      vocalSections++;
+    });
+    this.sfxEvents.forEach((ev) => {
+      if (ev.timeSec < totalSec) this.engine.triggerSfxAt(off, comp, ev.sfxType, 0.04 + ev.timeSec);
+    });
+    const rendered = await off.startRendering();
+    return { blob: encodeAudioBufferToWavBlob(rendered), duration: rendered.duration, bars: totalBars, vocalSections, sfxCount: this.sfxEvents.length };
+  }
+
   async bounceMasterWav() {
+    if (Object.keys(this.sectionTakes).length > 0) return this.bounceFullSongWav();
     if (!this.rawVocalBuf) throw new Error("Record a vocal take first!");
     const ctx = this.engine.ensureContext();
     const isMinor = this.engine.keyName.includes("Minor");

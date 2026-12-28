@@ -7,7 +7,8 @@ import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS, filterPresetsByVibe } from "../src/
 import { detectPitchYIN } from "../src/vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "../src/lyric-writer.js";
 import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
-import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars } from "../src/arranger.js";
+import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, getStageTimeRange } from "../src/arranger.js";
+import { VocalBoothEngine } from "../src/vocal-engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -91,6 +92,27 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v12") && swSrc.includes("./src/arranger.js"));
+assert.ok(swSrc.includes("song-lab-v13") && swSrc.includes("./src/arranger.js"));
+
+// 6. Section recorder / full-song mixer
+const chorusR = getStageTimeRange("standard", "chorus", 120);
+assert.equal(chorusR.stageIndex, 2); assert.equal(chorusR.startBar, 6); assert.equal(chorusR.bars, 4);
+assert.equal(chorusR.startSec, 12); assert.equal(chorusR.durSec, 8);
+assert.equal(chorusR.totalSongBars, 16); assert.equal(chorusR.totalSongSec, 32);
+const outroR = getStageTimeRange("standard", "outro", 120);
+assert.equal(outroR.startBar, 12); assert.equal(outroR.startSec, 24); assert.equal(outroR.durSec, 8);
+const vb = new VocalBoothEngine({ arrangementKey: "standard", bpm: 120 });
+assert.equal(vb.hasAnyTake(), false);
+vb.addSfxEvent("kookabell", 12.4);
+assert.equal(vb.sfxEvents.length, 1);
+vb.clearSfxEvents();
+assert.equal(vb.sfxEvents.length, 0);
+vb.sectionTakes.chorus = { buffer: {}, duration: 8, muted: false, volume: 1 };
+assert.equal(vb.hasAnyTake(), true);
+vb.setSectionMuted("chorus", true);
+assert.equal(vb.getSectionTake("chorus").muted, true);
+vb.clearSectionTake("chorus");
+assert.equal(vb.hasAnyTake(), false);
+for (const id of ["recOverlay", "btnOverlayBigRec", "btnPlayFullSong", "boothSfxRow"]) assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
 
 console.log("ALL PHONE STUDIO TESTS PASSED! (23 Drum Eras x 21 Riff Eras = 483 Cross-Mash combos, Metal + Bush Doof Packs, YIN DSP, Offline PWA)");

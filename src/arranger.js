@@ -75,6 +75,27 @@ export function getStageStartBar(presetKey, stageIndex) {
   return sum;
 }
 
+export function getStageTimeRange(presetKey, stageIdOrIndex, bpm = 120) {
+  const key = ARRANGEMENT_PRESETS[presetKey] ? presetKey : "standard";
+  const p = ARRANGEMENT_PRESETS[key];
+  let idx = 0;
+  if (typeof stageIdOrIndex === "number") idx = Math.max(0, Math.min(p.stages.length - 1, stageIdOrIndex | 0));
+  else {
+    const f = p.stages.findIndex((s) => s.id === stageIdOrIndex);
+    idx = f >= 0 ? f : 0;
+  }
+  const stage = p.stages[idx];
+  const barSec = (60.0 / Math.max(40, bpm)) * 4.0;
+  const totalSongBars = p.loopSingle ? 8 : p.stages.reduce((n, s) => n + s.bars, 0);
+  const startBar = p.loopSingle ? 0 : getStageStartBar(key, idx);
+  const bars = stage.bars;
+  return {
+    stageIndex: idx, stageId: stage.id, name: stage.name, short: stage.short,
+    startBar, bars, startSec: startBar * barSec, durSec: bars * barSec,
+    totalSongBars, totalSongSec: totalSongBars * barSec, barSec,
+  };
+}
+
 export function resolveStageAtBar(presetKey, barIndex = 0) {
   const key = ARRANGEMENT_PRESETS[presetKey] ? presetKey : "standard";
   const p = ARRANGEMENT_PRESETS[key];

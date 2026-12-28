@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v12 · 5-Stage Song Arranger</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v13 · Section Recorder & Full-Song Mixer</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -199,7 +199,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
   <section id="tab-booth" class="tab-panel">
     <div class="card">
       <h2 class="section-title">🎤 Zero-Reload Vocal Booth &amp; Auto-Tune</h2>
-      <p class="hint">Pop headphones/AirPods on, tap <strong>● Record Over Beat</strong> (zero page reload!), then dial in Auto-Tune or Pub Crowd Singalong and bounce a Master Hit (.WAV)!</p>
+      <p class="hint">Pop headphones/AirPods on. Pick a <strong>song section</strong> below (Intro, Verse, Chorus...), hit the giant red <strong>Record</strong> button and sing just that section. Messed up? Redo only that part! When you're happy, tap <strong>▶ Play Full Song</strong> to hear it all stitched together, add live SFX, then bounce the full song (.WAV).</p>
 
       <div id="boothStageStrip" class="stage-strip"></div>
 
@@ -208,13 +208,36 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
         <div id="boothCurr" class="karaoke-line">Tap ● Record Over Beat to start!</div>
       </div>
 
+      <button id="btnOpenRecOverlay" class="btn btn-rec-hero" type="button">🔴 HIT HERE TO RECORD SECTION: 1. INTRO</button>
       <div class="btn-row">
-        <button id="btnRecVocal" class="btn btn-rec" type="button">● Record Over Beat</button>
         <label class="btn" style="display:inline-flex;align-items:center;gap:6px;">
           <input id="chkCountIn" type="checkbox" checked /> 🥁 1-2-3-4 Count-In
         </label>
-        <button id="btnPlayMix" class="btn btn-play" type="button" disabled>▶ Play Beat + Vocal</button>
-        <button id="btnBounceHit" class="btn btn-export" type="button" disabled>⬇ Bounce Master Hit (.WAV)</button>
+        <button id="btnPlayFullSong" class="btn btn-play" type="button">▶ Play Full Song (16 Bars)</button>
+        <button id="btnBounceHit" class="btn btn-export" type="button">⬇ Bounce Full Song (.WAV)</button>
+      </div>
+      <div class="progress-wrap"><div id="songMixProg" class="progress-bar"></div></div>
+
+      <div id="sectionMixList" class="sec-mix-list"></div>
+
+      <div class="sbox" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="arrange-head">
+          <label>🔥 Add Live SFX Overdubs While Song Plays <button class="help-q" type="button" data-tip="Tap ▶ Play Full Song, then slam Cowbell, Airhorn, Kookabell, or Sub-Drop right where you want them — they automatically stamp into your final Full-Song .WAV!">?</button></label>
+          <span id="sfxOverdubCount" class="stage-counter">0 SFX Stamped</span>
+        </div>
+        <div class="btn-row" style="justify-content:space-between;">
+          <label class="hint" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="chkSfxOverdub" type="checkbox" checked /> ● Record SFX taps during Full Song playback</label>
+          <button id="btnClearSfx" class="btn" style="min-height:34px;padding:4px 10px;font-size:11px;" type="button">Clear SFX</button>
+        </div>
+        <div id="boothSfxRow" class="sfx-grid">
+          <button class="sfx-btn sfx-cowbell booth-sfx" data-sfx="cowbell" type="button">🔔 COWBELL</button>
+          <button class="sfx-btn sfx-horn booth-sfx" data-sfx="horn" type="button">📣 AIRHORN</button>
+          <button class="sfx-btn sfx-siren booth-sfx" data-sfx="siren" type="button">🚨 SIREN</button>
+          <button class="sfx-btn sfx-clap booth-sfx" data-sfx="clap" type="button">👏 CLAP</button>
+          <button class="sfx-btn sfx-subdrop booth-sfx" data-sfx="subdrop" type="button">💥 SUB-DROP</button>
+          <button class="sfx-btn sfx-laser booth-sfx" data-sfx="laser" type="button">⚡ LASER</button>
+          <button class="sfx-btn sfx-kookabell booth-sfx" data-sfx="kookabell" type="button">🐦 KOOKABELL</button>
+        </div>
       </div>
 
       <div class="grid-2">
@@ -321,13 +344,13 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
 
     <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
       <strong style="color:#fde68a;">Step 3 · Record Your Voice (Vocal Booth Tab)</strong>
-      <div class="hint">Pop <strong>headphones or AirPods on</strong> (so the beat doesn't leak into your mic). Tap <strong>● Record Over Beat</strong> and read/sing off the giant screen — tap <strong>■ Stop Recording</strong> when done. Messed up a line? Just tap Record again — nobody's counting!</div>
+      <div class="hint">Pop <strong>headphones or AirPods on</strong> (so the beat doesn't leak into your mic). Pick a section (Intro, Verse, Chorus...) and tap the giant red <strong>Record</strong> button — you only record one section at a time, and it stops itself when the section ends. Messed up? Redo just that section — nobody's counting!</div>
       <button class="btn btn-rec" data-guide-jump="tab-booth" style="min-height:38px;padding:8px 12px;" type="button">Go to Step 3 · Vocal Booth →</button>
     </div>
 
     <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
       <strong style="color:#fde68a;">Step 4 · Polish &amp; Download Your Song (Vocal Booth Tab)</strong>
-      <div class="hint">Pick a <strong>Voice FX</strong> (try <strong>🍺 Pub Crowd Singalong</strong> or <strong>💎 $1k Studio Mic</strong>) and <strong>Auto-Tune</strong> if you want. Tap <strong>▶ Play Beat + Vocal</strong> to listen (nudge <strong>AirPods Sync Offset</strong> if Bluetooth felt slightly late), then tap <strong>⬇ Bounce Master Hit (.WAV)</strong> to save your finished song straight to your phone!</div>
+      <div class="hint">Pick a <strong>Voice FX</strong> (try <strong>🍺 Pub Crowd Singalong</strong> or <strong>💎 $1k Studio Mic</strong>) and <strong>Auto-Tune</strong> if you want. Tap <strong>▶ Play Beat + Vocal</strong> to listen (nudge <strong>AirPods Sync Offset</strong> if Bluetooth felt slightly late), then tap <strong>▶ Play Full Song</strong> to hear every section stitched together. Slam <strong>🔔 Cowbell</strong> or <strong>🐦 Kookabell</strong> live and they stamp into your song. Finally tap <strong>⬇ Bounce Full Song (.WAV)</strong> to save it straight to your phone!</div>
     </div>
 
     <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
@@ -368,6 +391,42 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
 <div id="tipToast" class="tip-toast" role="status" aria-live="polite">
   <span id="tipText"></span>
   <button id="btnCloseTip" class="tip-close" type="button" aria-label="Close tip">✕</button>
+</div>
+
+<!-- GIANT SECTION-BY-SECTION RECORD OVERLAY -->
+<div id="recOverlay" class="rec-overlay" role="dialog" aria-modal="true">
+  <div class="rec-overlay-card">
+    <div class="brand-row">
+      <span id="ovStageBadge" class="ov-stage-badge">SECTION 1 OF 5 · 1. INTRO (2 BARS)</span>
+      <button id="btnCloseOverlay" class="btn" style="min-height:36px;padding:6px 12px;" type="button">✕ Close</button>
+    </div>
+
+    <div id="ovCue" class="ov-cue">🎸 INTRO — Feel the groove build...</div>
+
+    <div class="karaoke">
+      <div class="karaoke-tag">🎤 SING / RAP THESE LINES</div>
+      <div id="ovLyrics" class="karaoke-line">Press the giant red button below when ready!</div>
+      <div id="ovNext" class="karaoke-next"></div>
+    </div>
+
+    <div class="ov-bar-wrap">
+      <div class="smeta"><span id="ovBarLabel">Ready to record this section</span><strong id="ovBarCount">0 / 2 Bars</strong></div>
+      <div class="progress-wrap"><div id="ovBarFill" class="progress-bar"></div></div>
+    </div>
+
+    <button id="btnOverlayBigRec" class="ov-big-btn ready" type="button">
+      <span id="ovBigMain" class="ov-big-main">🔴 HIT HERE TO RECORD</span>
+      <span id="ovBigSub" class="ov-big-sub">1-2-3-4 Drummer Count-In → Auto-stops when section finishes</span>
+    </button>
+
+    <div id="ovPostActions" class="ov-post-actions" style="display:none;">
+      <button id="btnOvHear" class="btn btn-play" type="button">▶ Hear My Take</button>
+      <button id="btnOvRedo" class="btn btn-rec" type="button">🔄 Redo Section</button>
+      <button id="btnOvNext" class="btn btn-export" type="button">➡ Next Section</button>
+    </div>
+
+    <div id="ovStatus" class="status-bar" style="text-align:center;">Pop headphones on so the beat stays clean in your mic!</div>
+  </div>
 </div>
 
 <script type="module" src="src/app.js"></script>
