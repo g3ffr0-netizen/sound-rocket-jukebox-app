@@ -3,6 +3,7 @@ import { CrossMashAudioEngine, downloadBlob } from "./audio-engine.js";
 import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
+import { ARRANGEMENT_PRESETS, getTotalArrangementBars } from "./arranger.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -31,6 +32,12 @@ const kCurr = document.getElementById("kCurr");
 const kNext = document.getElementById("kNext");
 const boothCurr = document.getElementById("boothCurr");
 const beatStatus = document.getElementById("beatStatus");
+const arrangeSel = document.getElementById("arrangeSel");
+const stageStrip = document.getElementById("stageStrip");
+const boothStageStrip = document.getElementById("boothStageStrip");
+const stageCounter = document.getElementById("stageCounter");
+const kTag = document.getElementById("kTag");
+const boothTag = document.getElementById("boothTag");
 
 const teleEditor = document.getElementById("teleEditor");
 const aiOut = document.getElementById("aiOut");
@@ -135,10 +142,62 @@ function applyVibe(vibe) {
       : "🪩 Pub Jukebox Mode: 50s Rock 'n' Roll, 70s Disco, 80s Pub Rock & Classic Country!";
 }
 
+// Song Arrangement stage strips
+function renderStageStrips(info = engine.getStageInfo(0)) {
+  const preset = ARRANGEMENT_PRESETS[engine.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+  [stageStrip, boothStageStrip].forEach((strip) => {
+    if (!strip) return;
+    strip.innerHTML = "";
+    preset.stages.forEach((stg, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const active = idx === info.stageIndex;
+      btn.className = `stage-pill${active ? " active" : ""}`;
+      const sub = preset.loopSingle ? "Looping" : (active && engine.isPlaying ? `Bar ${info.barInStage} of ${info.barsInStage}` : `${stg.bars} Bars`);
+      btn.innerHTML = `<span>${stg.name}</span><small>${sub}</small>`;
+      btn.addEventListener("click", () => {
+        engine.jumpToStage(idx);
+        const si = engine.getStageInfo(engine.barCount);
+        renderStageStrips(si);
+        if (kTag) kTag.textContent = si.cue;
+        if (boothTag) boothTag.textContent = si.cue;
+        beatStatus.textContent = `Jumped to ${si.name}!`;
+      });
+      strip.appendChild(btn);
+    });
+  });
+  stageCounter.textContent = preset.loopSingle
+    ? `Free Loop · Bar ${info.barInStage}`
+    : `${info.short} · Bar ${info.barInSong} / ${info.totalBars}`;
+  btnExportBeat.textContent = preset.loopSingle ? "⬇ 8-Bar Beat (.WAV)" : `⬇ ${getTotalArrangementBars(engine.arrangementKey)}-Bar Full Song Beat (.WAV)`;
+}
+
+Object.entries(ARRANGEMENT_PRESETS).forEach(([k, p]) => {
+  const o = document.createElement("option");
+  o.value = k;
+  o.textContent = p.label;
+  if (k === engine.arrangementKey) o.selected = true;
+  arrangeSel.appendChild(o);
+});
+arrangeSel.addEventListener("change", () => {
+  engine.setArrangement(arrangeSel.value);
+  const si = engine.getStageInfo(0);
+  renderStageStrips(si);
+  if (kTag) kTag.textContent = si.cue;
+  if (boothTag) boothTag.textContent = si.cue;
+  beatStatus.textContent = `Arrangement set: ${ARRANGEMENT_PRESETS[arrangeSel.value].label}`;
+});
+
 // Step visual callback
-engine.onStep = (step, bar) => {
+engine.onStep = (step, bar, stageInfo) => {
   seqGrid.querySelectorAll(".pad.now").forEach((el) => el.classList.remove("now"));
   seqGrid.querySelectorAll(`.pad[data-step="${step}"]`).forEach((el) => el.classList.add("now"));
+  if (step === 0 && stageInfo) {
+    renderStageStrips(stageInfo);
+    const tag = `🎤 ${stageInfo.name.toUpperCase()} (BAR ${stageInfo.barInStage}/${stageInfo.barsInStage}) — ${stageInfo.cue}`;
+    if (kTag) kTag.textContent = tag;
+    if (boothTag) boothTag.textContent = tag;
+  }
   if (step === 0 && teleLines.length) {
     const idx = bar % teleLines.length;
     kCurr.textContent = teleLines[idx];
@@ -211,11 +270,12 @@ btnWildMash.addEventListener("click", () => {
 
 btnExportBeat.addEventListener("click", async () => {
   btnExportBeat.disabled = true;
-  beatStatus.textContent = "Rendering 8-Bar Cross-Mash Beat (.WAV)...";
+  const totalBars = getTotalArrangementBars(engine.arrangementKey);
+  beatStatus.textContent = `Rendering ${totalBars}-Bar Song Beat (.WAV)...`;
   try {
-    const res = await engine.renderBarsWav(8);
-    downloadBlob(res.blob, `song_lab_8bar_${engine.bpm}bpm.wav`);
-    beatStatus.textContent = `✅ Downloaded 8-bar beat (${res.duration.toFixed(1)}s stereo .WAV)!`;
+    const res = await engine.renderBarsWav(totalBars);
+    downloadBlob(res.blob, `song_lab_${totalBars}bar_${engine.arrangementKey}_${engine.bpm}bpm.wav`);
+    beatStatus.textContent = `✅ Downloaded ${totalBars}-bar beat (${res.duration.toFixed(1)}s stereo .WAV)!`;
   } catch (err) {
     beatStatus.textContent = "Export error: " + err.message;
   } finally {
@@ -470,6 +530,7 @@ fillSelect(keySel, Object.keys(MUSICAL_KEYS), engine.keyName);
 applyVibe("crossmash");
 refreshTeleLines();
 renderLooperCards();
+renderStageStrips(engine.getStageInfo(0));
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

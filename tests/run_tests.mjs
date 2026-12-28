@@ -7,6 +7,7 @@ import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS, filterPresetsByVibe } from "../src/
 import { detectPitchYIN } from "../src/vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "../src/lyric-writer.js";
 import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
+import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars } from "../src/arranger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -72,5 +73,24 @@ assert.ok(!/in \d+ minutes/i.test(html), "Guide must not pressure beginners with
 assert.ok(fs.existsSync(path.join(root, "manifest.webmanifest")));
 assert.ok(fs.existsSync(path.join(root, "sw.js")));
 assert.ok(fs.existsSync(path.join(root, "capacitor.config.json")));
+
+// 5. Song Arranger
+for (const k of ["standard", "pub_anthem", "metal_mosh", "doof_drop", "loop"]) assert.ok(ARRANGEMENT_PRESETS[k], `missing preset ${k}`);
+assert.equal(getTotalArrangementBars("standard"), 16);
+assert.equal(getTotalArrangementBars("pub_anthem"), 16);
+assert.equal(getTotalArrangementBars("loop"), 8);
+const s0 = resolveStageAtBar("standard", 0);
+assert.equal(s0.stageId, "intro"); assert.equal(s0.barInStage, 1); assert.ok(s0.isStageStart);
+assert.ok(resolveStageAtBar("standard", 1).isLastBarOfStage);
+assert.equal(resolveStageAtBar("standard", 2).stageId, "verse");
+assert.equal(resolveStageAtBar("standard", 6).stageId, "chorus");
+assert.equal(resolveStageAtBar("standard", 10).stageId, "breakdown");
+assert.equal(resolveStageAtBar("standard", 12).stageId, "outro");
+assert.equal(resolveStageAtBar("standard", 16).stageId, "intro");
+assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
+assert.equal(getStageStartBar("standard", 2), 6);
+assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
+const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+assert.ok(swSrc.includes("song-lab-v12") && swSrc.includes("./src/arranger.js"));
 
 console.log("ALL PHONE STUDIO TESTS PASSED! (23 Drum Eras x 21 Riff Eras = 483 Cross-Mash combos, Metal + Bush Doof Packs, YIN DSP, Offline PWA)");

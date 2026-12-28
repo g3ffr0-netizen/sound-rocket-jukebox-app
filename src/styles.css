@@ -496,3 +496,42 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
   max-height: 260px;
   overflow-y: auto;
 }
+
+/* 5-Stage Song Arranger */
+.arrange-box {
+  background: linear-gradient(180deg, rgba(36, 21, 12, 0.7), rgba(17, 13, 28, 0.9));
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arrange-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.arrange-head label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #e9d5ff; }
+.stage-counter { color: #fde68a; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.stage-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 6px; }
+.stage-pill {
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 6px;
+}
+.stage-pill small { font-size: 10px; opacity: 0.85; }
+.stage-pill:active { transform: scale(0.95); }
+.stage-pill.active {
+  background: linear-gradient(135deg, #ec4899, #f59e0b);
+  border-color: #fde68a;
+  color: #110d17;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+}

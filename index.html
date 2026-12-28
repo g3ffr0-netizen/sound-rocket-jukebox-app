@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v11 · The Four Matetrix</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v12 · 5-Stage Song Arranger</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -40,7 +40,16 @@
       <div class="btn-row" style="justify-content:space-between;">
         <button id="btnPlayBeat" class="btn btn-play" type="button">▶ PLAY BEAT</button>
         <button id="btnWildMash" class="btn btn-mash" type="button">🎲 WILD CROSS-MASH</button>
-        <button id="btnExportBeat" class="btn btn-export" type="button">⬇ 8-Bar Beat (.WAV)</button>
+        <button id="btnExportBeat" class="btn btn-export" type="button">⬇ Export 16-Bar Song Beat (.WAV)</button>
+      </div>
+
+      <div class="arrange-box">
+        <div class="arrange-head">
+          <label for="arrangeSel">🎬 Song Arrangement (Auto-Changing Beat Stages) <button class="help-q" type="button" data-tip="Song Arrangement: Makes your beat evolve like a real record (Intro → Verse → Big Chorus → Breakdown → Finale)! Tap any stage pill below to jump straight to it, or pick Single Beat Loop to jam on one beat forever.">?</button></label>
+          <span id="stageCounter" class="stage-counter">Bar 1 / 16</span>
+        </div>
+        <select id="arrangeSel"></select>
+        <div id="stageStrip" class="stage-strip"></div>
       </div>
 
       <div class="grid-2">
@@ -104,7 +113,7 @@
       </div>
 
       <div class="karaoke">
-        <div class="karaoke-tag">🎤 GIANT KARAOKE / RAP TELEPROMPTER</div>
+        <div id="kTag" class="karaoke-tag">🎤 GIANT KARAOKE / RAP TELEPROMPTER</div>
         <div id="kCurr" class="karaoke-line">Press ▶ PLAY BEAT and drop your bars or sing loud!</div>
         <div id="kNext" class="karaoke-next"></div>
       </div>
@@ -192,8 +201,10 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
       <h2 class="section-title">🎤 Zero-Reload Vocal Booth &amp; Auto-Tune</h2>
       <p class="hint">Pop headphones/AirPods on, tap <strong>● Record Over Beat</strong> (zero page reload!), then dial in Auto-Tune or Pub Crowd Singalong and bounce a Master Hit (.WAV)!</p>
 
+      <div id="boothStageStrip" class="stage-strip"></div>
+
       <div class="karaoke">
-        <div class="karaoke-tag">🎤 BOOTH TELEPROMPTER</div>
+        <div id="boothTag" class="karaoke-tag">🎤 BOOTH TELEPROMPTER</div>
         <div id="boothCurr" class="karaoke-line">Tap ● Record Over Beat to start!</div>
       </div>
 
@@ -297,6 +308,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
     <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
       <strong style="color:#fde68a;">Step 1 · Pick a Beat You Like (Beat Mash Tab)</strong>
       <div class="hint">Tap <strong>🚀 SOUND ROCKET</strong> (hip-hop/drill), <strong>🪩 PUB JUKEBOX</strong> (50s–80s/country), or <strong>⚡ CROSS-MASH ALL</strong> — or just tap <strong>🎲 WILD CROSS-MASH</strong> until you hear a groove that makes your head nod, then hit <strong>▶ PLAY BEAT</strong>.</div>
+      <div class="hint"><strong>🎬 Song Arrangement:</strong> Your beat automatically builds from Intro → Verse → Big Chorus → Breakdown → Finale, or switch to Single Beat Loop anytime to jam on one groove.</div>
       <div class="hint"><em>Fun extra:</em> Tap the coloured squares to tweak the beat, or slam <strong>🔔 COWBELL / 🚨 DRILL SIREN / 📯 WHISTLE</strong> live!</div>
       <button class="btn btn-play" data-guide-jump="tab-beat" style="min-height:38px;padding:8px 12px;" type="button">Go to Step 1 · Beat Mash →</button>
     </div>

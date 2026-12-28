@@ -293,7 +293,9 @@ export class VocalBoothEngine {
     for (let i = 0; i < totalSteps; i++) {
       const s = i % 16;
       const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
-      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw);
+      const barIdx = (this.engine.selectedStageStartBar || 0) + Math.floor(i / 16);
+      const stageInfo = this.engine.getStageInfo ? this.engine.getStageInfo(barIdx) : null;
+      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo);
     }
   }
 

@@ -4,6 +4,7 @@
  */
 
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
+import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars } from "./arranger.js";
 
 export function midiToHz(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
@@ -108,6 +109,9 @@ export class CrossMashAudioEngine {
     this.grit = 0.45;
     this.swing = 0.10;
     this.dropMode = "none";
+    this.arrangementKey = "standard";
+    this.selectedStageStartBar = 0;
+    this.onStageChange = null;
 
     this.grid = {
       kick: [...DRUM_ERAS[this.drumName].kick],
@@ -163,6 +167,24 @@ export class CrossMashAudioEngine {
       s.start(0);
     } catch (_) {}
     return this.ctx;
+  }
+
+  getStageInfo(bar = this.barCount) {
+    return resolveStageAtBar(this.arrangementKey, bar);
+  }
+
+  setArrangement(key) {
+    this.arrangementKey = ARRANGEMENT_PRESETS[key] ? key : "standard";
+    this.selectedStageStartBar = 0;
+    this.barCount = 0;
+    this.curStep = 0;
+  }
+
+  jumpToStage(stageIndex) {
+    const startBar = getStageStartBar(this.arrangementKey, stageIndex);
+    this.selectedStageStartBar = startBar;
+    this.barCount = startBar;
+    this.curStep = 0;
   }
 
   loadDrum(name) {
@@ -468,9 +490,61 @@ export class CrossMashAudioEngine {
     }
   }
 
-  scheduleStep(ctx, dest, step, t) {
+  scheduleStep(ctx, dest, step, t, stageInfo = null) {
     const r = RIFF_ERAS[this.riffName];
     const root = MUSICAL_KEYS[this.keyName] || 36;
+
+    if (this.dropMode === "none") {
+      const style = typeof stageInfo === "string" ? stageInfo : (stageInfo ? stageInfo.style : this.getStageInfo().style);
+      const isLastBar = !!(stageInfo && typeof stageInfo === "object" && stageInfo.isLastBarOfStage);
+      const bassNow = () => { if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice); };
+      const chordNow = () => { if (this.grid.chord[step]) this.trigChord(ctx, dest, t, root + r.chord_roots[step], r.voice); };
+      const pickup = () => { if (isLastBar && (step === 12 || step === 14)) this.trigSnare(ctx, dest, t, false); };
+      if (style === "acapella") return;
+      if (style === "clap_along") {
+        if (step % 4 === 0) this.trigSnare(ctx, dest, t, true);
+        bassNow(); pickup();
+        return;
+      }
+      if (style === "riff_solo") {
+        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
+        bassNow(); chordNow(); pickup();
+        return;
+      }
+      if (style === "halftime") {
+        if (step === 0 || step === 10) this.trigKick(ctx, dest, t);
+        if (step === 8 || (isLastBar && step === 14)) this.trigSnare(ctx, dest, t, false);
+        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
+        bassNow(); chordNow();
+        return;
+      }
+      if (style === "intro_strip") {
+        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
+        if ((step === 0 || step === 8) && this.grid.bass[step]) bassNow();
+        chordNow(); pickup();
+        return;
+      }
+      if (style === "verse_tight") {
+        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
+        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
+        if (this.grid.hat[step]) this.trigHat(ctx, dest, t, false);
+        bassNow();
+        if (step % 4 === 0) chordNow();
+        if (isLastBar && step === 14 && !this.grid.snare[14]) this.trigSnare(ctx, dest, t, false);
+        return;
+      }
+      if (style === "chorus_lift") {
+        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
+        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
+        if (step % 4 === 2) this.trigHat(ctx, dest, t, true);
+        else if (this.grid.hat[step]) this.trigHat(ctx, dest, t, false);
+        if (this.grid.cowbell[step]) this.trigCowbell(ctx, dest, t, false);
+        else if (step === 0 || step === 8) this.trigCowbell(ctx, dest, t, false);
+        bassNow(); chordNow();
+        return;
+      }
+      // "full" falls through to the classic grid playback below
+    }
 
     if (this.dropMode === "acapella") return;
     if (this.dropMode === "clap_along") {
@@ -501,18 +575,19 @@ export class CrossMashAudioEngine {
     if (this.isPlaying) return;
     this.isPlaying = true;
     this.curStep = 0;
-    this.barCount = 0;
+    this.barCount = this.selectedStageStartBar || 0;
     this.nextNoteTime = ctx.currentTime + 0.05;
     this.timerId = setInterval(() => {
       const stepSec = 60.0 / this.bpm / 4.0;
       while (this.nextNoteTime < ctx.currentTime + 0.12) {
         const sw = this.curStep % 2 === 1 ? stepSec * this.swing : 0;
-        this.scheduleStep(ctx, this.masterGain, this.curStep, this.nextNoteTime + sw);
+        const stageInfo = this.getStageInfo(this.barCount);
+        this.scheduleStep(ctx, this.masterGain, this.curStep, this.nextNoteTime + sw, stageInfo);
         const s = this.curStep;
         const b = this.barCount;
         const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
         setTimeout(() => {
-          if (this.isPlaying && this.onStep) this.onStep(s, b);
+          if (this.isPlaying && this.onStep) this.onStep(s, b, stageInfo);
         }, delayMs);
         this.nextNoteTime += stepSec;
         this.curStep = (this.curStep + 1) % 16;
@@ -523,14 +598,17 @@ export class CrossMashAudioEngine {
 
   stop() {
     this.isPlaying = false;
+    this.selectedStageStartBar = 0;
     if (this.timerId) {
       clearInterval(this.timerId);
       this.timerId = null;
     }
   }
 
-  async renderBarsWav(bars = 8) {
+  async renderBarsWav(bars = null) {
     this.ensureContext();
+    const targetBars = bars || getTotalArrangementBars(this.arrangementKey);
+    bars = targetBars;
     const sr = 44100;
     const stepSec = 60.0 / this.bpm / 4.0;
     const totalSteps = 16 * bars;
@@ -544,9 +622,10 @@ export class CrossMashAudioEngine {
     for (let i = 0; i < totalSteps; i++) {
       const s = i % 16;
       const sw = s % 2 === 1 ? stepSec * this.swing : 0;
-      this.scheduleStep(off, comp, s, 0.04 + i * stepSec + sw);
+      const stageInfo = this.getStageInfo(Math.floor(i / 16));
+      this.scheduleStep(off, comp, s, 0.04 + i * stepSec + sw, stageInfo);
     }
     const rendered = await off.startRendering();
-    return { blob: encodeAudioBufferToWavBlob(rendered), duration: rendered.duration };
+    return { blob: encodeAudioBufferToWavBlob(rendered), duration: rendered.duration, bars: targetBars };
   }
 }
