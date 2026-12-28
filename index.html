@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f59e0b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Sound Rocket &amp; Pub Jukebox — 2-in-1 Studio</title>
+  <title>Song Lab — All-Ages Cross-Mash Music Studio</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="src/styles.css" />
@@ -17,8 +17,8 @@
   <header class="topbar">
     <div class="brand-row">
       <div>
-        <div class="brand-title">🚀 Sound Rocket &amp; Pub Jukebox 🪩</div>
-        <div class="brand-sub">All-Ages Phone Studio · Clean Audio v10 · The Four Matetrix &amp; Kookabell</div>
+        <div class="brand-title">🎵 Song Lab</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v11 · The Four Matetrix</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -112,44 +112,58 @@
     </div>
   </section>
 
-  <!-- TAB 2: ROAST & BAR WRITER -->
+  <!-- TAB 2: SONGWRITER (SERIOUS SONGS, ANTHEMS, BARS & PUB ROASTS) -->
   <section id="tab-lyrics" class="tab-panel">
     <div class="card">
-      <h2 class="section-title">✍️ 2-in-1 Roast &amp; Bar Writer</h2>
-      <p class="hint">Works 100% offline at a camping trip or country pub — or drop your Gemini API key in Settings for unlimited live AI!</p>
+      <h2 class="section-title">✍️ Song Lab Writer (Serious Songs, Bars &amp; Roasts)</h2>
+      <p class="hint">Write a <strong>serious real-story track</strong>, a <strong>stadium anthem</strong>, <strong>rap/drill bars</strong>, <strong>heavy metal</strong>, <strong>country</strong>, or a <strong>cheeky pub roast</strong> — works 100% offline or live with Gemini AI!</p>
 
       <div class="grid-2">
         <div class="field">
-          <label for="lyricMode">Mode</label>
+          <label for="lyricMode">Song Type</label>
           <select id="lyricMode">
-            <option value="roast">🍺 Roast Your Mate (Pub Singalong)</option>
-            <option value="metal">🤘 Heavy Metal / Moshpit Roast</option>
+            <option value="serious">✍️ Serious / Real-Story Song</option>
+            <option value="anthem">🔥 Big Anthem / Festival Hook</option>
             <option value="bars">🚀 Rap / Drill / Country-Rap Bars</option>
-            <option value="country">🤠 Comedy Country Heartbreak</option>
+            <option value="metal">🤘 Heavy Metal / Moshpit Song</option>
+            <option value="country">🤠 Country Story / Ballad</option>
+            <option value="roast">🍺 Roast Your Mate (Pub Comedy)</option>
           </select>
         </div>
         <div class="field">
-          <label for="lyricStyle">Vibe / Genre</label>
-          <select id="lyricStyle">
-            <option>80s Aussie Pub Rock × Drill</option>
-            <option>Aussie / UK Drill</option>
-            <option>70s Disco Banger</option>
-            <option>Country-Rap / Outlaw</option>
-            <option>Classic Country Comedy</option>
-            <option>50s Rock 'n' Roll</option>
+          <label for="lyricMood">Tone / Mood</label>
+          <select id="lyricMood">
+            <option>Raw &amp; Real</option>
+            <option>Uplifting &amp; Anthemic</option>
+            <option>Dark &amp; Intense</option>
+            <option>Heartfelt &amp; Honest</option>
+            <option>Cheeky &amp; Funny</option>
           </select>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="field">
-          <label for="lyricSubject">Mate's Name / Song Topic</label>
-          <input id="lyricSubject" type="text" placeholder="e.g., Dazza, Midnight Coast, Uncle Baz" />
+          <label for="lyricStyle">Vibe / Genre</label>
+          <select id="lyricStyle">
+            <option>Modern Hip-Hop / Drill</option>
+            <option>80s Aussie Pub Rock</option>
+            <option>Heavy Metal / Knotfest</option>
+            <option>Country / Outlaw Country-Rap</option>
+            <option>70s Disco / Pop</option>
+            <option>50s Rock 'n' Roll</option>
+            <option>Bush Doof / Electronic</option>
+          </select>
         </div>
         <div class="field">
-          <label for="lyricFacts">3 Funny Facts or Keywords (comma-separated)</label>
-          <input id="lyricFacts" type="text" placeholder="e.g., burnt the snags, lost his thongs, spotlight" />
+          <label for="lyricSubject">Song Topic, Story, or Mate's Name</label>
+          <input id="lyricSubject" type="text" placeholder="e.g., Fighting Back, Midnight Coast, Dazza" />
         </div>
+      </div>
+
+      <div class="field">
+        <label for="lyricFacts">3 Key Words, Memories, or Funny Facts (comma-separated)</label>
+        <input id="lyricFacts" type="text" placeholder="e.g., long road home, neon lights, never giving up" />
       </div>
 
       <button id="btnGenLyrics" class="btn btn-mash" type="button">✨ Cook 3 Song Options</button>
@@ -266,7 +280,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
 <!-- FIXED MOBILE BOTTOM NAV -->
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="tab-beat" type="button"><span class="ico">🎛️</span>Beat Mash</button>
-  <button class="nav-btn" data-tab="tab-lyrics" type="button"><span class="ico">🍺</span>Roast/Bars</button>
+  <button class="nav-btn" data-tab="tab-lyrics" type="button"><span class="ico">✍️</span>Song Writer</button>
   <button class="nav-btn" data-tab="tab-booth" type="button"><span class="ico">🎤</span>Vocal Booth</button>
   <button class="nav-btn" data-tab="tab-looper" type="button"><span class="ico">🐇</span>4-Matetrix</button>
 </nav>
@@ -325,8 +339,8 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
 <!-- 2-IN-1 PASS & SETTINGS MODAL -->
 <div id="passModal" class="modal-backdrop">
   <div class="modal-box">
-    <h3 class="section-title">🎟️ 2-in-1 All-Ages Pass &amp; Settings</h3>
-    <p class="hint">One single pass unlocks <strong>Sound Rocket + Pub Jukebox + Cross-Mash</strong> on iPhone &amp; Android! (Currently unlocked in Preview Mode.)</p>
+    <h3 class="section-title">🎟️ Song Lab Pass &amp; Settings</h3>
+    <p class="hint">One single pass unlocks <strong>all 483 Cross-Mash grooves, Serious &amp; Roast AI Writer, Auto-Tune Booth &amp; The Four Matetrix</strong> on iPhone &amp; Android! (Currently unlocked in Preview Mode.)</p>
     <div class="field">
       <label for="geminiKeyInput">Optional Live Gemini API Key (saved only on this phone)</label>
       <input id="geminiKeyInput" type="password" placeholder="AIza... (leave blank for offline writer)" />

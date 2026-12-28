@@ -214,7 +214,7 @@ btnExportBeat.addEventListener("click", async () => {
   beatStatus.textContent = "Rendering 8-Bar Cross-Mash Beat (.WAV)...";
   try {
     const res = await engine.renderBarsWav(8);
-    downloadBlob(res.blob, `rocket_jukebox_8bar_${engine.bpm}bpm.wav`);
+    downloadBlob(res.blob, `song_lab_8bar_${engine.bpm}bpm.wav`);
     beatStatus.textContent = `✅ Downloaded 8-bar beat (${res.duration.toFixed(1)}s stereo .WAV)!`;
   } catch (err) {
     beatStatus.textContent = "Export error: " + err.message;
@@ -230,17 +230,18 @@ document.querySelectorAll(".sfx-btn").forEach((btn) => {
   });
 });
 
-// Roast & Bar Writer
+// Song Lab Writer (Serious Songs, Anthems, Bars & Pub Roasts)
 document.getElementById("btnGenLyrics").addEventListener("click", async () => {
   const mode = document.getElementById("lyricMode").value;
+  const mood = document.getElementById("lyricMood").value;
   const style = document.getElementById("lyricStyle").value;
   const subject = document.getElementById("lyricSubject").value;
   const facts = document.getElementById("lyricFacts").value;
   const apiKey = localStorage.getItem("rj_gemini_key") || "";
   aiOut.style.display = "block";
-  aiOut.textContent = "Cooking 3 options...";
+  aiOut.textContent = "Writing 3 song options...";
   try {
-    lastAiText = await generateLyrics({ mode, subject, facts, style, apiKey });
+    lastAiText = await generateLyrics({ mode, mood, subject, facts, style, apiKey });
     aiOut.textContent = lastAiText;
     optBtnRow.style.display = "flex";
   } catch (err) {
@@ -327,7 +328,7 @@ btnBounceHit.addEventListener("click", async () => {
   boothStatus.textContent = "Bouncing Master Hit (.WAV)...";
   try {
     const res = await booth.bounceMasterWav();
-    downloadBlob(res.blob, `rocket_jukebox_master_hit_${engine.bpm}bpm.wav`);
+    downloadBlob(res.blob, `song_lab_master_${engine.bpm}bpm.wav`);
     boothStatus.textContent = `✅ Master Hit downloaded (${res.duration.toFixed(1)}s stereo .WAV)!`;
   } catch (err) {
     boothStatus.textContent = "Bounce error: " + err.message;

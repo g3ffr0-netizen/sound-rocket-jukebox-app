@@ -1,6 +1,6 @@
 {
-  "appId": "au.soundrocket.jukebox",
-  "appName": "Sound Rocket & Pub Jukebox",
+  "appId": "au.songlab.studio",
+  "appName": "Song Lab",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {

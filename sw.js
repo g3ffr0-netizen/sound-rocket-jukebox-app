@@ -1,4 +1,4 @@
-const CACHE_NAME = "rocket-jukebox-v10";
+const CACHE_NAME = "song-lab-v11";
 const ASSETS = [
   "./",
   "./index.html",

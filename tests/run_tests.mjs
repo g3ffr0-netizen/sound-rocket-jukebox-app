@@ -53,6 +53,12 @@ assert.ok(bars.includes("Sound Rocket"));
 const metal = await generateLyrics({ mode: "metal", subject: "Tait", facts: "shredded the riff", style: "Knotfest" });
 assert.ok(metal.includes("TAIT"));
 
+const serious = await generateLyrics({ mode: "serious", mood: "Raw & Real", subject: "Standing Strong", facts: "long road, never quitting", style: "Modern Hip-Hop / Drill" });
+assert.ok(serious.includes("Standing Strong"));
+
+const anthem = await generateLyrics({ mode: "anthem", mood: "Uplifting & Anthemic", subject: "Friday Night", facts: "lights, crowd", style: "80s Aussie Pub Rock" });
+assert.ok(anthem.includes("Friday Night"));
+
 // 4. Validate Four Materix labels & PWA files exist with zero external CDNs
 assert.equal(FOUR_MATERIX_LABELS.length, 4);
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");

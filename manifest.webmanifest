@@ -1,7 +1,7 @@
 {
-  "name": "Sound Rocket & Pub Jukebox (2-in-1 Studio)",
-  "short_name": "Rocket Jukebox",
-  "description": "2-in-1 All-Ages Music Studio: Hip-Hop/Drill Sound Rocket + Retro Pub Jukebox Cross-Mash, Zero-Reload Four Materix Looper, Auto-Tune & Pub Crowd FX.",
+  "name": "Song Lab — All-Ages Cross-Mash Music Studio",
+  "short_name": "Song Lab",
+  "description": "All-Ages Music Studio: 483 Cross-Mash Beats (Hip-Hop, Retro Rock, Metal, Bush Doof), Serious & Roast AI Songwriter, Auto-Tune Vocal Booth & The Four Matetrix Looper.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b0912",
