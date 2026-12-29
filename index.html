@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v17 · 🐦 Kookabell Mix · 🐣 Basic Beat Builder · Step-2 Flow</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v18 · 🐦 Kookabell Mix · 🐣 Basic Beat Builder · Free Beta</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -31,7 +31,11 @@
       <button class="vibe-btn active" data-vibe="crossmash" type="button" style="grid-column:1 / -1;">⚡ CROSS-MASH ALL (23 × 21 = 483 Mashups!)</button>
     </div>
 
-    <button id="btnOpenGuide" class="btn" style="width:100%;background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 How to Make Your Own Song (Step-by-Step Guide)</button>
+    <div class="btn-row" style="gap:6px;">
+      <button id="btnOpenGuide" class="btn" style="flex:2;background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 How to Make a Song</button>
+      <button id="btnShareApp" class="btn" style="flex:1;background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.6);color:#a7f3d0;" type="button">📤 Share</button>
+      <button id="btnOpenFeedback" class="btn" style="flex:1;background:rgba(139,92,246,0.2);border-color:rgba(196,181,253,0.55);color:#ddd6fe;" type="button">💬 Feedback</button>
+    </div>
   </header>
 
   <!-- TAB 1: CROSS-MASH BEAT DECK -->
@@ -398,6 +402,31 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
     </div>
 
     <button id="btnCloseGuide" class="btn btn-play" type="button">Got It — Let's Make a Track!</button>
+  </div>
+</div>
+
+<!-- BETA TESTER FEEDBACK MODAL -->
+<div id="feedbackModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="brand-row">
+      <h3 class="section-title">💬 Beta Tester Feedback</h3>
+      <button id="btnCloseFeedback" class="btn" style="min-height:36px;padding:6px 12px;" type="button">✕</button>
+    </div>
+    <p class="hint">Thanks for testing <strong>Song Lab Free Beta</strong>! Tap a rating, jot down what you loved or what felt confusing, and send it straight back!</p>
+    <div class="btn-row" id="fbRatingRow">
+      <button class="btn fb-rate" data-rate="🔥 Love It!" type="button" style="flex:1;min-height:40px;padding:6px;">🔥 Love It!</button>
+      <button class="btn fb-rate" data-rate="👍 Pretty Good" type="button" style="flex:1;min-height:40px;padding:6px;">👍 Good</button>
+      <button class="btn fb-rate" data-rate="🤔 Found a Quirk" type="button" style="flex:1;min-height:40px;padding:6px;">🤔 Quirk</button>
+    </div>
+    <div class="field">
+      <label for="fbNoteInput">Favourite part — or anything confusing?</label>
+      <textarea id="fbNoteInput" rows="3" placeholder="e.g., Loved Kookabell Club Mix! Phone type: iPhone / Android..."></textarea>
+    </div>
+    <div class="btn-row">
+      <button id="btnSendFeedbackShare" class="btn btn-play" type="button" style="flex:1;">📤 Text / Share Feedback</button>
+      <button id="btnCopyFeedback" class="btn btn-export" type="button" style="flex:1;">📋 Copy to Paste</button>
+    </div>
+    <div id="fbStatus" class="status-bar"></div>
   </div>
 </div>
 

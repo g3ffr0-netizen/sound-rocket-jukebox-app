@@ -835,6 +835,79 @@ document.querySelectorAll("[data-guide-jump]").forEach((btn) => {
   });
 });
 
+// 1-Tap Share Song Lab & Beta Tester Feedback Modal
+document.getElementById("btnShareApp").addEventListener("click", async () => {
+  const shareUrl = window.location.href;
+  const shareText = "Check out Song Lab — free offline song-making app (iPhone & Android)! Tap 🐦 KOOKABELL CLUB MIX → ▶ PLAY BEAT!";
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "🎵 Song Lab — All-Ages Music Studio", text: shareText, url: shareUrl });
+      showHelpTip("✅ Shared Song Lab with a mate!");
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+    showHelpTip("✅ Song Lab link copied — paste it into any text or chat!");
+  } catch (_) {
+    showHelpTip(`Share this link: ${shareUrl}`);
+  }
+});
+
+const feedbackModal = document.getElementById("feedbackModal");
+const fbNoteInput = document.getElementById("fbNoteInput");
+const fbStatus = document.getElementById("fbStatus");
+let selectedFbRating = "🔥 Love It!";
+
+document.querySelectorAll(".fb-rate").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedFbRating = btn.dataset.rate;
+    document.querySelectorAll(".fb-rate").forEach((b) => {
+      b.style.borderColor = b === btn ? "#fde68a" : "";
+      b.style.background = b === btn ? "rgba(245,158,11,0.28)" : "";
+    });
+  });
+});
+
+function buildFeedbackText() {
+  const note = fbNoteInput.value.trim() || "(No extra notes)";
+  return `🎵 Song Lab Beta Feedback\nRating: ${selectedFbRating}\nNotes: ${note}\nApp: ${window.location.href}`;
+}
+
+document.getElementById("btnOpenFeedback").addEventListener("click", () => {
+  fbStatus.textContent = "";
+  feedbackModal.classList.add("open");
+});
+document.getElementById("btnCloseFeedback").addEventListener("click", () => feedbackModal.classList.remove("open"));
+document.getElementById("btnSendFeedbackShare").addEventListener("click", async () => {
+  const text = buildFeedbackText();
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Song Lab Beta Feedback", text });
+      fbStatus.textContent = "✅ Thanks heaps for sending your feedback!";
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    fbStatus.textContent = "✅ Feedback copied — paste it straight into your message reply!";
+  } catch (_) {
+    fbStatus.textContent = "Copy your note above and text it straight back — cheers!";
+  }
+});
+document.getElementById("btnCopyFeedback").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(buildFeedbackText());
+    fbStatus.textContent = "✅ Copied! Paste straight into a text or chat reply!";
+  } catch (_) {
+    fbStatus.textContent = "Select and copy your note above — cheers!";
+  }
+});
+
 // Settings / 2-in-1 Pass Modal
 const passModal = document.getElementById("passModal");
 const geminiKeyInput = document.getElementById("geminiKeyInput");
