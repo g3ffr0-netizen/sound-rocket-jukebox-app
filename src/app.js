@@ -356,6 +356,53 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   beatStatus.textContent = "🐦 KOOKABELL CLUB MIX LOADED! Hit ▶ PLAY BEAT (wait for Stage 3 Peak Drop!)";
 });
 
+// 1-Tap ⚡ WONDER-ROCK EPIC (Original Acoustic-to-Arena-Metal Fantasy Rock Homage!)
+document.getElementById("btnWonderRock").addEventListener("click", () => {
+  applyVibe("crossmash");
+  const dName = "🤘 80s Metal Gallop";
+  const rName = "🤘 Arena Metal Power Lead";
+  const kName = "A Minor (80s Synth / Grime)";
+  engine.loadDrum(dName);
+  engine.loadRiff(rName);
+  engine.keyName = kName;
+  engine.bpm = 136;
+  engine.swing = 0.04;
+  engine.grit = 0.62;
+  engine.setArrangement("metal_mosh");
+  booth.activeSectionId = ARRANGEMENT_PRESETS.metal_mosh.stages[0].id;
+  engine.accentSound = "cowbell";
+  // Theatrical acoustic-to-epic-gallop stadium rock pattern
+  engine.grid.kick    = [1, 0, 1, 0,  0, 0, 1, 0,  1, 0, 1, 0,  0, 1, 1, 0];
+  engine.grid.snare   = [0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 1];
+  engine.grid.hat     = [1, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 1];
+  engine.grid.cowbell = [1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 1, 0];
+  engine.grid.bass    = [1, 0, 1, 0,  0, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 0];
+  engine.grid.chord   = [1, 0, 0, 1,  0, 0, 1, 0,  1, 0, 0, 1,  0, 1, 1, 0];
+
+  drumSel.value = dName;
+  riffSel.value = rName;
+  keySel.value = kName;
+  arrangeSel.value = "metal_mosh";
+  accentSoundSel.value = "cowbell";
+  syncSlidersFromEngine();
+  renderSequencer();
+  renderStageStrips(engine.getStageInfo(0));
+
+  teleEditor.value = [
+    "High above the clouds where the thunder guitars roar...",
+    "A legend grabs a pick and kicks open destiny's door!",
+    "Strum the mighty acoustic — feel the dragon's fire rise!",
+    "WONDER-ROCK HERO flying straight across the skies!",
+    "What is the secret of that face-melting power chord?!",
+    "Turning every amp to eleven with a mythical rock sword!",
+    "Drop to half-time now... raise your horns up to the night —",
+    "WONDER-ROCK FINALE — PURE GOLDEN ROCK 'N' ROLL MIGHT! 🤘⚡",
+  ].join("\n");
+  refreshTeleLines();
+  engine.playSfx("subdrop");
+  beatStatus.textContent = "⚡ WONDER-ROCK EPIC LOADED! Hit ▶ PLAY BEAT — Riff Intro → Gallop Verse → Arena Chorus → Half-Time Drop!";
+});
+
 // Giant Step-2 Button: Jump straight from Beat Mash -> Vocal Booth (no download/upload needed!)
 document.getElementById("btnNextToBooth").addEventListener("click", () => {
   engine.stop();
