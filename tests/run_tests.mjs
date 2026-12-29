@@ -93,9 +93,9 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v14") && swSrc.includes("./src/arranger.js"));
+assert.ok(swSrc.includes("song-lab-v15") && swSrc.includes("./src/arranger.js"));
 for (const k of ["cowbell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
-assert.ok(html.includes('id="accentSoundSel"'), "Expected swappable Row 4 Accent / Chorus Hook selector");
+assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"'), "Expected swappable Row 4 Accent & Kookabell Club Mix preset");
 
 // 6. Section recorder / full-song mixer
 const chorusR = getStageTimeRange("standard", "chorus", 120);

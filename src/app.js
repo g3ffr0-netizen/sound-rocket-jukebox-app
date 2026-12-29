@@ -315,6 +315,47 @@ btnWildMash.addEventListener("click", () => {
   beatStatus.textContent = `⚡ WILD CROSS-MASH: ${pickD} × ${pickR}!`;
 });
 
+// 1-Tap Kookabell Nightclub Mix Preset
+document.getElementById("btnKookabellMix").addEventListener("click", () => {
+  applyVibe("crossmash");
+  const dName = "🪩 70s Disco Four-on-the-Floor";
+  const rName = "🍄 Acid 303 Squelch Sweep";
+  const kName = "C Minor (Drill / Trap)";
+  engine.loadDrum(dName);
+  engine.loadRiff(rName);
+  engine.keyName = kName;
+  engine.bpm = 130;
+  engine.swing = 0.08;
+  engine.grit = 0.45;
+  engine.setArrangement("doof_drop");
+  booth.activeSectionId = ARRANGEMENT_PRESETS.doof_drop.stages[0].id;
+  engine.accentSound = "kookabell";
+  engine.grid.cowbell = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+
+  drumSel.value = dName;
+  riffSel.value = rName;
+  keySel.value = kName;
+  arrangeSel.value = "doof_drop";
+  accentSoundSel.value = "kookabell";
+  syncSlidersFromEngine();
+  renderSequencer();
+  renderStageStrips(engine.getStageInfo(0));
+
+  teleEditor.value = [
+    "Up before the sparrows when the sun starts to glow",
+    "Bush telegraph ringing — everybody let's go!",
+    "Hear the laugh in the gumtrees, turn the bass up loud",
+    "When the Kookabell drops it's gonna shake the whole crowd!",
+    "RING THE KOOKABELL! Hands up to the sky!",
+    "From the bush to the nightclub taking everybody high!",
+    "Feel the 303 drop, yeah the floor's on fire",
+    "RING THE KOOKABELL — take it higher and higher!",
+  ].join("\n");
+  refreshTeleLines();
+  engine.playSfx("kookabell");
+  beatStatus.textContent = "🐦 KOOKABELL CLUB MIX LOADED! Hit ▶ PLAY BEAT (wait for Stage 3 Peak Drop!)";
+});
+
 btnExportBeat.addEventListener("click", async () => {
   btnExportBeat.disabled = true;
   const totalBars = getTotalArrangementBars(engine.arrangementKey);
