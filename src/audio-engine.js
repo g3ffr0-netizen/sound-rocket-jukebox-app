@@ -123,6 +123,7 @@ export class CrossMashAudioEngine {
     this.dropMode = "none";
     this.arrangementKey = "standard";
     this.accentSound = "cowbell";
+    this.electroVoiceMode = "off";
     this.selectedStageStartBar = 0;
     this.onStageChange = null;
 
@@ -538,6 +539,45 @@ export class CrossMashAudioEngine {
     this.triggerSfxAt(ctx, g, this.accentSound, t);
   }
 
+  trigElectroFormant(ctx, dest, t, rootMidi, syllable = "cow") {
+    // Daft-Punk / Talkbox style dual-formant deep electro robot voice (works 100% offline & exports to .WAV!)
+    const isCow = syllable === "cow";
+    const dur = isCow ? 0.24 : 0.13;
+    const pitchMidi = isCow ? rootMidi : (syllable === "chicken" ? rootMidi + 5 : rootMidi + 7);
+    const o = ctx.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(midiToHz(pitchMidi), t);
+    if (isCow) o.frequency.exponentialRampToValueAtTime(midiToHz(pitchMidi - 2), t + dur);
+
+    const f1 = ctx.createBiquadFilter();
+    const f2 = ctx.createBiquadFilter();
+    f1.type = "bandpass"; f1.Q.value = 5.0;
+    f2.type = "bandpass"; f2.Q.value = 6.0;
+    if (isCow) {
+      f1.frequency.setValueAtTime(720, t); f1.frequency.exponentialRampToValueAtTime(410, t + dur);
+      f2.frequency.setValueAtTime(1180, t); f2.frequency.exponentialRampToValueAtTime(740, t + dur);
+    } else {
+      f1.frequency.setValueAtTime(360, t);
+      f2.frequency.setValueAtTime(2250, t);
+    }
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(isCow ? 0.44 : 0.34, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f1); o.connect(f2);
+    f1.connect(g); f2.connect(g);
+    g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  _scheduleElectroVoiceStep(ctx, dest, step, t, root) {
+    if (this.electroVoiceMode !== "cow_chicken") return;
+    if (step === 0 || step === 4 || step === 14) this.trigElectroFormant(ctx, dest, t, root, "cow");
+    else if (step === 8 || step === 10) this.trigElectroFormant(ctx, dest, t, root, "chicken");
+    else if (step === 12 || step === 13) this.trigElectroFormant(ctx, dest, t, root, "chicky");
+  }
+
   scheduleStep(ctx, dest, step, t, stageInfo = null) {
     const r = RIFF_ERAS[this.riffName];
     const root = MUSICAL_KEYS[this.keyName] || 36;
@@ -570,6 +610,7 @@ export class CrossMashAudioEngine {
         if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
         if ((step === 0 || step === 8) && this.grid.bass[step]) bassNow();
         chordNow(); pickup();
+        this._scheduleElectroVoiceStep(ctx, dest, step, t, root);
         return;
       }
       if (style === "verse_tight") {
@@ -579,6 +620,7 @@ export class CrossMashAudioEngine {
         bassNow();
         if (step % 4 === 0) chordNow();
         if (isLastBar && step === 14 && !this.grid.snare[14]) this.trigSnare(ctx, dest, t, false);
+        this._scheduleElectroVoiceStep(ctx, dest, step, t, root);
         return;
       }
       if (style === "chorus_lift") {
@@ -589,6 +631,7 @@ export class CrossMashAudioEngine {
         if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
         else if (step === 0 || step === 8) this.trigAccent(ctx, dest, t);
         bassNow(); chordNow();
+        this._scheduleElectroVoiceStep(ctx, dest, step, t, root);
         return;
       }
       // "full" falls through to the classic grid playback below
@@ -616,6 +659,7 @@ export class CrossMashAudioEngine {
     }
     if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);
     if (this.grid.chord[step]) this.trigChord(ctx, dest, t, root + r.chord_roots[step], r.voice);
+    this._scheduleElectroVoiceStep(ctx, dest, step, t, root);
   }
 
   start() {
