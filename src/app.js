@@ -34,48 +34,6 @@ const boothCurr = document.getElementById("boothCurr");
 const beatStatus = document.getElementById("beatStatus");
 const arrangeSel = document.getElementById("arrangeSel");
 const accentSoundSel = document.getElementById("accentSoundSel");
-const chkElectroVoice = document.getElementById("chkElectroVoice");
-
-const COW_CHICKEN_CHANTS = {
-  intro: ["Cow... Cow... Chicky cow cow!", "Cow... Cow... Chicky cow cow!"],
-  verse: ["Cow, cow, chicken!", "Chicken, chicken, cow!", "Cow, cow, chicken!", "Chicky chicky cow!"],
-  chorus: ["Cow, cow, chicken, chicky chicky cow!", "A ca-cow, ca-cow, chicky chicky cow!"],
-  breakdown: ["A ca-cow... ca-cow... chicky chicky!", "Cow... Cow... Chicky cow cow!"],
-  outro: ["Cow, cow, chicken, chicky chicky cow!", "Chicky cow cow!"],
-  loop: ["Cow, cow, chicken, chicky chicky cow!", "A ca-cow, ca-cow, chicky chicky!"],
-};
-
-function stopElectroSpeech() {
-  try {
-    if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
-  } catch (_) {}
-}
-
-function speakElectroBar(bar, stageInfo) {
-  if (engine.electroVoiceMode !== "cow_chicken") return;
-  if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
-  const stageId = stageInfo ? stageInfo.stageId : "loop";
-  // Speak every bar in Intro/Breakdown, and every 2 bars in full band so it locks cleanly with the groove!
-  if ((stageId === "verse" || stageId === "chorus" || stageId === "outro") && bar % 2 === 1) return;
-  const lines = COW_CHICKEN_CHANTS[stageId] || COW_CHICKEN_CHANTS.loop;
-  const phrase = lines[bar % lines.length];
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(phrase);
-    u.pitch = 0.22; // Deep booming electro voice!
-    u.rate = Math.max(0.85, Math.min(1.45, engine.bpm / 118));
-    u.volume = 0.95;
-    window.speechSynthesis.speak(u);
-  } catch (_) {}
-}
-
-chkElectroVoice.addEventListener("change", () => {
-  engine.electroVoiceMode = chkElectroVoice.checked ? "cow_chicken" : "off";
-  if (!chkElectroVoice.checked) stopElectroSpeech();
-  beatStatus.textContent = chkElectroVoice.checked
-    ? '🤖 Deep Electro Voice ON ("COW COW CHICKY COW!") — works across all 483 genres!'
-    : "🤖 Electro Voice OFF";
-});
 const stageStrip = document.getElementById("stageStrip");
 const boothStageStrip = document.getElementById("boothStageStrip");
 const stageCounter = document.getElementById("stageCounter");
@@ -286,7 +244,6 @@ engine.onStep = (step, bar, stageInfo) => {
     const tag = `🎤 ${stageInfo.name.toUpperCase()} (BAR ${stageInfo.barInStage}/${stageInfo.barsInStage}) — ${stageInfo.cue}`;
     if (kTag) kTag.textContent = tag;
     if (boothTag) boothTag.textContent = tag;
-    speakElectroBar(bar, stageInfo);
   }
   if (step === 0 && teleLines.length) {
     const idx = bar % teleLines.length;
@@ -330,7 +287,6 @@ swingSlider.addEventListener("input", () => { engine.swing = Number(swingSlider.
 btnPlayBeat.addEventListener("click", () => {
   if (engine.isPlaying) {
     engine.stop();
-    stopElectroSpeech();
     btnPlayBeat.textContent = "▶ PLAY BEAT";
     btnPlayBeat.classList.remove("playing");
   } else {
@@ -374,9 +330,6 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   engine.setArrangement("doof_drop");
   booth.activeSectionId = ARRANGEMENT_PRESETS.doof_drop.stages[0].id;
   engine.accentSound = "kookabell";
-  engine.electroVoiceMode = "off";
-  chkElectroVoice.checked = false;
-  stopElectroSpeech();
   engine.grid.cowbell = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 
   drumSel.value = dName;
@@ -401,53 +354,6 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   refreshTeleLines();
   engine.playSfx("kookabell");
   beatStatus.textContent = "🐦 KOOKABELL CLUB MIX LOADED! Hit ▶ PLAY BEAT (wait for Stage 3 Peak Drop!)";
-});
-
-// 1-Tap 🐄🐔 COW & CHICKEN 20-Year Power-Chord Riff Preset
-document.getElementById("btnCowChicken").addEventListener("click", () => {
-  applyVibe("crossmash");
-  const dName = "🪩 80s Aussie Pub Rock Stomp";
-  const rName = "🤘 Drop-D Heavy Chug Guitars";
-  const kName = Object.keys(MUSICAL_KEYS).find((k) => k.startsWith("E Minor")) || "C Minor (Drill / Trap)";
-  engine.loadDrum(dName);
-  engine.loadRiff(rName);
-  engine.keyName = kName;
-  engine.bpm = 122;
-  engine.swing = 0.06;
-  engine.grit = 0.65;
-  engine.setArrangement("standard");
-  booth.activeSectionId = ARRANGEMENT_PRESETS.standard.stages[0].id;
-  engine.accentSound = "cowbell";
-  engine.electroVoiceMode = "cow_chicken";
-  chkElectroVoice.checked = true;
-  // Exact 16-step COW (heavy punch) + CHICK-EN / CHICKY-CHICKY (fast syncopated chug) pocket!
-  engine.grid.kick    = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 0, 1, 0];
-  engine.grid.snare   = [0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 1];
-  engine.grid.hat     = [1, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 0,  1, 1, 1, 1];
-  engine.grid.cowbell = [1, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  0, 0, 1, 0];
-  engine.grid.bass    = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 1, 0, 1];
-  engine.grid.chord   = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 1, 1, 0];
-
-  drumSel.value = dName;
-  riffSel.value = rName;
-  keySel.value = kName;
-  arrangeSel.value = "standard";
-  accentSoundSel.value = "cowbell";
-  syncSlidersFromEngine();
-  renderSequencer();
-  renderStageStrips(engine.getStageInfo(0));
-
-  teleEditor.value = [
-    "COW... COW... CHICKY COW COW!",
-    "COW... COW... CHICKY COW COW! (BOOM — MUSIC DROPS!)",
-    "COW! — COW! — CHICK-EN...",
-    "CHICK-EN — CHICK-EN — COW!",
-    "COW! — COW! — CHICK-EN — CHICKY CHICKY COW!",
-    "A ca-COW! ca-COW! CHICKY CHICKY COW!",
-  ].join("\n");
-  refreshTeleLines();
-  engine.playSfx("cowbell");
-  beatStatus.textContent = '🐄🐔 COW & CHICKEN + 🤖 DEEP ELECTRO VOICE LOADED! Hit ▶ PLAY BEAT — switch ANY genre while it plays!';
 });
 
 // Giant Step-2 Button: Jump straight from Beat Mash -> Vocal Booth (no download/upload needed!)
