@@ -267,6 +267,32 @@ export class FourMaterixLooper {
     this.recorder.start();
   }
 
+  async loadBeatIntoTrack(idx = 0, onStatus) {
+    this.engine.ensureContext();
+    const sr = 44100;
+    const stepSec = 60.0 / this.engine.bpm / 4.0;
+    const totalSteps = 16 * this.bars;
+    const loopSec = totalSteps * stepSec;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OAC(2, Math.round(loopSec * sr), sr);
+    const comp = off.createDynamicsCompressor();
+    comp.threshold.value = -6;
+    comp.ratio.value = 6;
+    comp.connect(off.destination);
+    for (let i = 0; i < totalSteps; i++) {
+      const s = i % 16;
+      const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
+      this.engine.scheduleStep(off, comp, s, i * stepSec + sw, "full");
+    }
+    const rendered = await off.startRendering();
+    this.buffers[idx] = rendered;
+    this.labels[idx] = `Beat · ${this.bars}b @ ${this.engine.bpm} BPM`;
+    this.muted[idx] = false;
+    this.startPlayback();
+    if (onStatus) onStatus(`⚡ Loaded current Beat Mash into Track ${idx + 1} (${this.bars} bars @ ${this.engine.bpm} BPM) — now layer Tracks 2–4!`);
+    if (this.onStateChange) this.onStateChange();
+  }
+
   async bounceWav() {
     this.engine.ensureContext();
     const active = [0, 1, 2, 3].filter((i) => this.buffers[i] && !this.muted[i]);

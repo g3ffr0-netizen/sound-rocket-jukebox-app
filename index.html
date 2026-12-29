@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v15 · 🐦 1-Tap Kookabell Club Mix & Swappable Chorus Hook</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v16 · 🐦 Kookabell Club Mix & 🐇 Matetrix Looper</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -291,13 +291,14 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
     </div>
   </section>
 
-  <!-- TAB 4: ZERO-RELOAD FOUR MATERIX LOOPER -->
+  <!-- TAB 4: ZERO-RELOAD MATETRIX LOOPER -->
   <section id="tab-looper" class="tab-panel">
     <div class="card">
-      <h2 class="section-title">🐇 The Four Matetrix (Zero-Reload Live Looper) <button class="help-q" type="button" data-tip="The Four Matetrix: Tap Record on Track 1 (beatbox, guitar riff, or table beat) — it auto-trims and loops instantly! Pass the phone to Mate 2, 3 &amp; 4 to stack layers live, then tap glowing pads to mute/unmute.">?</button></h2>
-      <p class="hint">Welcome to the rabbit hole! Record Mate 1 → it loops instantly with <strong>zero page reload</strong> while you pass the phone to Mate 2, 3 &amp; 4! Tap glowing pads live to mute/unmute.</p>
+      <h2 class="section-title">🐇 The Four Matetrix Looper (Live 4-Track) <button class="help-q" type="button" data-tip="Matetrix Looper: Load your Beat Mash tune straight into Track 1 (or record beatbox/guitar), then pass the phone to Mates 2, 3 &amp; 4 to stack live loops and tap glowing pads to mute/unmute!">?</button></h2>
+      <p class="hint">Tap <strong>⚡ Load Beat → Track 1</strong> to bring your current Beat Mash tune straight in — or record Track 1 live! Pass the phone to Mates 2, 3 &amp; 4 to stack layers with zero reload, then tap glowing pads live to mute/unmute.</p>
 
       <div class="btn-row">
+        <button id="btnLoopLoadBeat" class="btn btn-mash" type="button">⚡ Load Beat → Track 1</button>
         <button id="btnLoopPlay" class="btn btn-play" type="button">▶ Play Looper</button>
         <select id="loopBarsSel" style="width:auto;min-width:115px;">
           <option value="1">1 Bar Loop</option>
@@ -307,7 +308,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
         <label class="btn" style="display:inline-flex;align-items:center;gap:6px;">
           <input id="chkLoopClick" type="checkbox" checked /> Click
         </label>
-        <button id="btnLoopBounce" class="btn btn-export" type="button">⬇ Bounce Four Matetrix (.WAV)</button>
+        <button id="btnLoopBounce" class="btn btn-export" type="button">⬇ Bounce Matetrix Looper (.WAV)</button>
         <button id="btnLoopClearAll" class="btn" type="button">Reset All</button>
       </div>
 
@@ -323,7 +324,7 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
   <button class="nav-btn active" data-tab="tab-beat" type="button"><span class="ico">🎛️</span>Beat Mash</button>
   <button class="nav-btn" data-tab="tab-lyrics" type="button"><span class="ico">✍️</span>Song Writer</button>
   <button class="nav-btn" data-tab="tab-booth" type="button"><span class="ico">🎤</span>Vocal Booth</button>
-  <button class="nav-btn" data-tab="tab-looper" type="button"><span class="ico">🐇</span>4-Matetrix</button>
+  <button class="nav-btn" data-tab="tab-looper" type="button"><span class="ico">🐇</span>Matetrix Looper</button>
 </nav>
 
 <!-- STEP-BY-STEP NOOB GUIDE MODAL (ZERO TIME LIMITS, ZERO JARGON) -->

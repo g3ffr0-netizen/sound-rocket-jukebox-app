@@ -694,6 +694,20 @@ function renderLooperCards() {
 looper.onProgress = (pct) => { loopProg.style.width = `${pct.toFixed(1)}%`; };
 looper.onStateChange = renderLooperCards;
 
+document.getElementById("btnLoopLoadBeat").addEventListener("click", async () => {
+  const btn = document.getElementById("btnLoopLoadBeat");
+  btn.disabled = true;
+  loopStatus.textContent = "Loading your Beat Mash groove into Track 1...";
+  try {
+    engine.stop();
+    await looper.loadBeatIntoTrack(0, (m) => { loopStatus.textContent = m; });
+  } catch (err) {
+    loopStatus.textContent = "Load beat error: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 btnLoopPlay.addEventListener("click", () => {
   if (looper.isPlaying) looper.stopPlayback();
   else looper.startPlayback();
