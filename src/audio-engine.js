@@ -6,6 +6,18 @@
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
 import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars } from "./arranger.js";
 
+export const ACCENT_SOUNDS = {
+  cowbell: { label: "🔔 Cowbell (Classic)", rowLabel: "🔔 Cowbell" },
+  kookabell: { label: "🐦 Kookabell (Chorus Hook!)", rowLabel: "🐦 Kookabell" },
+  laser: { label: "⚡ Laser Zap", rowLabel: "⚡ Laser" },
+  horn: { label: "📣 Club Airhorn", rowLabel: "📣 Airhorn" },
+  siren: { label: "🚨 Dub Siren", rowLabel: "🚨 Siren" },
+  whistle: { label: "📯 Party Whistle", rowLabel: "📯 Whistle" },
+  scratch: { label: "💿 Vinyl Scratch", rowLabel: "💿 Scratch" },
+  clap: { label: "👏 Crowd Clap", rowLabel: "👏 Clap" },
+  subdrop: { label: "💥 Sub-Drop Punch", rowLabel: "💥 Sub-Drop" },
+};
+
 export function midiToHz(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
 }
@@ -110,6 +122,7 @@ export class CrossMashAudioEngine {
     this.swing = 0.10;
     this.dropMode = "none";
     this.arrangementKey = "standard";
+    this.accentSound = "cowbell";
     this.selectedStageStartBar = 0;
     this.onStageChange = null;
 
@@ -492,6 +505,39 @@ export class CrossMashAudioEngine {
     }
   }
 
+  trigAccent(ctx, dest, t) {
+    if (this.accentSound === "cowbell" || !ACCENT_SOUNDS[this.accentSound]) {
+      this.trigCowbell(ctx, dest, t, false);
+      return;
+    }
+    if (this.accentSound === "kookabell") {
+      // Beat-tight rhythmic Kookabell hit (3-chirp laugh + cowbell chime, locks cleanly to 16-step groove & Chorus!)
+      const notes = [
+        [0.00, 740, 980, 0.075],
+        [0.08, 1080, 1340, 0.08],
+        [0.17, 1220, 840, 0.095],
+      ];
+      notes.forEach(([off, f1, f2, dur], idx) => {
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f1, t + off);
+        o.frequency.exponentialRampToValueAtTime(f2, t + off + dur);
+        bp.type = "bandpass"; bp.frequency.value = (f1 + f2) * 0.65; bp.Q.value = 3.2;
+        g.gain.setValueAtTime(0.0001, t + off);
+        g.gain.linearRampToValueAtTime(0.38, t + off + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+        o.connect(bp); bp.connect(g); g.connect(dest);
+        o.start(t + off); o.stop(t + off + dur + 0.01);
+        if (idx === 0 || idx === 2) this.trigCowbell(ctx, dest, t + off, false);
+      });
+      return;
+    }
+    const g = ctx.createGain();
+    g.gain.value = 0.72;
+    g.connect(dest);
+    this.triggerSfxAt(ctx, g, this.accentSound, t);
+  }
+
   scheduleStep(ctx, dest, step, t, stageInfo = null) {
     const r = RIFF_ERAS[this.riffName];
     const root = MUSICAL_KEYS[this.keyName] || 36;
@@ -540,8 +586,8 @@ export class CrossMashAudioEngine {
         if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
         if (step % 4 === 2) this.trigHat(ctx, dest, t, true);
         else if (this.grid.hat[step]) this.trigHat(ctx, dest, t, false);
-        if (this.grid.cowbell[step]) this.trigCowbell(ctx, dest, t, false);
-        else if (step === 0 || step === 8) this.trigCowbell(ctx, dest, t, false);
+        if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
+        else if (step === 0 || step === 8) this.trigAccent(ctx, dest, t);
         bassNow(); chordNow();
         return;
       }
@@ -565,7 +611,7 @@ export class CrossMashAudioEngine {
         if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
         if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
         if (this.grid.hat[step]) this.trigHat(ctx, dest, t, this.drumName.includes("Disco") && step % 4 === 2);
-        if (this.grid.cowbell[step]) this.trigCowbell(ctx, dest, t, false);
+        if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
       }
     }
     if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);

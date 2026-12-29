@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v13 · Section Recorder & Full-Song Mixer</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v14 · Swappable Kookabell / Accent Hook & Full-Song Mixer</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -108,7 +108,13 @@
       </div>
 
       <div class="seq-wrap">
-        <div class="hint" style="margin-bottom:8px;">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Each row is an instrument (Kick, Snare, Hat, Cowbell, Bass, Riff) and each square is 1 step. Tap any square to turn that hit ON or OFF!">?</button></div>
+        <div class="arrange-head" style="margin-bottom:8px;flex-wrap:wrap;">
+          <div class="hint">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to turn a hit ON or OFF. Use the Row 4 Swap dropdown to turn Cowbell into Kookabell, Laser Zap, Airhorn, or Siren — it automatically blasts in your Big Chorus!">?</button></div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#fde68a;">
+            Row 4 / Chorus Hook:
+            <select id="accentSoundSel" style="width:auto;padding:5px 8px;font-size:12px;"></select>
+          </label>
+        </div>
         <div id="seqGrid"></div>
       </div>
 

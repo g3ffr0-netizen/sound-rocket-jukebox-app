@@ -1,5 +1,5 @@
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS, filterPresetsByVibe } from "./presets.js";
-import { CrossMashAudioEngine, downloadBlob } from "./audio-engine.js";
+import { CrossMashAudioEngine, ACCENT_SOUNDS, downloadBlob } from "./audio-engine.js";
 import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
@@ -33,6 +33,7 @@ const kNext = document.getElementById("kNext");
 const boothCurr = document.getElementById("boothCurr");
 const beatStatus = document.getElementById("beatStatus");
 const arrangeSel = document.getElementById("arrangeSel");
+const accentSoundSel = document.getElementById("accentSoundSel");
 const stageStrip = document.getElementById("stageStrip");
 const boothStageStrip = document.getElementById("boothStageStrip");
 const stageCounter = document.getElementById("stageCounter");
@@ -101,7 +102,7 @@ function renderSequencer() {
     ["kick", "Kick"],
     ["snare", "Snare/Clap"],
     ["hat", "Hi-Hat"],
-    ["cowbell", "🔔 Cowbell"],
+    ["cowbell", (ACCENT_SOUNDS[engine.accentSound] || ACCENT_SOUNDS.cowbell).rowLabel],
     ["bass", "Bass / 808"],
     ["chord", "Riff/Chord"],
   ];
@@ -218,6 +219,20 @@ arrangeSel.addEventListener("change", () => {
   if (kTag) kTag.textContent = si.cue;
   if (boothTag) boothTag.textContent = si.cue;
   beatStatus.textContent = `Arrangement set: ${ARRANGEMENT_PRESETS[arrangeSel.value].label}`;
+});
+
+Object.entries(ACCENT_SOUNDS).forEach(([k, info]) => {
+  const o = document.createElement("option");
+  o.value = k;
+  o.textContent = info.label;
+  if (k === engine.accentSound) o.selected = true;
+  accentSoundSel.appendChild(o);
+});
+accentSoundSel.addEventListener("change", () => {
+  engine.accentSound = accentSoundSel.value;
+  renderSequencer();
+  engine.playSfx(engine.accentSound);
+  beatStatus.textContent = `Row 4 / Chorus Hook swapped to ${ACCENT_SOUNDS[engine.accentSound].label}!`;
 });
 
 // Step visual callback
