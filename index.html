@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v22 · 🐦 Kookabell Mix · ⚡ Wonder-Rock Epic · Free Beta</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v23 · 🎸 4-Bar Live Chord Builder · ⚡ Wonder-Rock · 🐦 Kookabell</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -116,6 +116,15 @@
           <button class="sfx-btn sfx-laser" data-sfx="laser" type="button">⚡ LASER ZAP</button>
           <button class="sfx-btn sfx-kookabell" data-sfx="kookabell" type="button">🐦 KOOKABELL</button>
         </div>
+      </div>
+
+      <div class="arrange-box" style="border-color:rgba(139,92,246,0.5);">
+        <div class="arrange-head">
+          <label for="chordProgSel">🎸 4-Bar Chord Progression (Musician Mode) <button class="help-q" type="button" data-tip="4-Bar Chord Progression: Pick a classic progression (Pop, Pub Rock, Epic Metal, Blues) or choose your own chord for Bar 1–4! The live chord name lights up as the beat plays so guitarists &amp; keyboardists can write or jam along live.">?</button></label>
+          <span id="liveChordBadge" class="stage-counter">Chord: Cm</span>
+        </div>
+        <select id="chordProgSel"></select>
+        <div id="chordBarStrip" class="chord-strip"></div>
       </div>
 
       <div class="seq-wrap">

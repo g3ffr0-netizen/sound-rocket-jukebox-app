@@ -282,7 +282,7 @@ export class FourMaterixLooper {
     for (let i = 0; i < totalSteps; i++) {
       const s = i % 16;
       const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
-      this.engine.scheduleStep(off, comp, s, i * stepSec + sw, "full");
+      this.engine.scheduleStep(off, comp, s, i * stepSec + sw, "full", Math.floor(i / 16));
     }
     const rendered = await off.startRendering();
     this.buffers[idx] = rendered;

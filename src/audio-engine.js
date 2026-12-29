@@ -4,7 +4,7 @@
  */
 
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
-import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars } from "./arranger.js";
+import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, resolveChordForBar } from "./arranger.js";
 
 export const ACCENT_SOUNDS = {
   cowbell: { label: "🔔 Cowbell (Classic)", rowLabel: "🔔 Cowbell" },
@@ -123,6 +123,8 @@ export class CrossMashAudioEngine {
     this.dropMode = "none";
     this.arrangementKey = "standard";
     this.accentSound = "cowbell";
+    this.chordProgKey = "preset";
+    this.customChords = ["0_m", "8_M", "10_M", "0_m"];
     this.selectedStageStartBar = 0;
     this.onStageChange = null;
 
@@ -184,6 +186,17 @@ export class CrossMashAudioEngine {
 
   getStageInfo(bar = this.barCount) {
     return resolveStageAtBar(this.arrangementKey, bar);
+  }
+
+  getActiveChordBars() {
+    if (this.chordProgKey === "custom") return this.customChords;
+    const p = CHORD_PROGRESSIONS[this.chordProgKey];
+    return p ? p.bars : null;
+  }
+
+  getChordForBar(bar = this.barCount) {
+    const root = MUSICAL_KEYS[this.keyName] || 36;
+    return resolveChordForBar(this.getActiveChordBars(), bar, root, this.keyName);
   }
 
   setArrangement(key) {
@@ -348,9 +361,9 @@ export class CrossMashAudioEngine {
     o.stop(t + dur + 0.02);
   }
 
-  trigChord(ctx, dest, t, rootMidi, voice) {
+  trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
     const isMetal = voice.startsWith("metal_");
-    const isMinor = this.keyName.includes("Minor");
+    const isMinor = qualityOverride ? qualityOverride === "m" : this.keyName.includes("Minor");
     const intervals =
       isMetal || voice === "pub_rock" ? [0, 7] :
       isMinor ? [0, 3, 7] : [0, 4, 7];
@@ -538,15 +551,19 @@ export class CrossMashAudioEngine {
     this.triggerSfxAt(ctx, g, this.accentSound, t);
   }
 
-  scheduleStep(ctx, dest, step, t, stageInfo = null) {
+  scheduleStep(ctx, dest, step, t, stageInfo = null, barIndex = this.barCount) {
     const r = RIFF_ERAS[this.riffName];
     const root = MUSICAL_KEYS[this.keyName] || 36;
+    const ch = this.getChordForBar(barIndex);
+    const bassMidi = ch.active ? root + ch.semitone + (r.bass_notes[step] >= 12 ? 12 : 0) : root + r.bass_notes[step];
+    const chordMidi = ch.active ? root + ch.semitone : root + r.chord_roots[step];
+    const chordQual = ch.active ? ch.quality : null;
 
     if (this.dropMode === "none") {
       const style = typeof stageInfo === "string" ? stageInfo : (stageInfo ? stageInfo.style : this.getStageInfo().style);
       const isLastBar = !!(stageInfo && typeof stageInfo === "object" && stageInfo.isLastBarOfStage);
-      const bassNow = () => { if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice); };
-      const chordNow = () => { if (this.grid.chord[step]) this.trigChord(ctx, dest, t, root + r.chord_roots[step], r.voice); };
+      const bassNow = () => { if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice); };
+      const chordNow = () => { if (this.grid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual); };
       const pickup = () => { if (isLastBar && (step === 12 || step === 14)) this.trigSnare(ctx, dest, t, false); };
       if (style === "acapella") return;
       if (style === "clap_along") {
@@ -597,7 +614,7 @@ export class CrossMashAudioEngine {
     if (this.dropMode === "acapella") return;
     if (this.dropMode === "clap_along") {
       if (step % 4 === 0) this.trigSnare(ctx, dest, t, true);
-      if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);
+      if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
       return;
     }
 
@@ -614,8 +631,8 @@ export class CrossMashAudioEngine {
         if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
       }
     }
-    if (this.grid.bass[step]) this.trigBass(ctx, dest, t, root + r.bass_notes[step], r.voice);
-    if (this.grid.chord[step]) this.trigChord(ctx, dest, t, root + r.chord_roots[step], r.voice);
+    if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
+    if (this.grid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual);
   }
 
   start() {
@@ -630,7 +647,7 @@ export class CrossMashAudioEngine {
       while (this.nextNoteTime < ctx.currentTime + 0.12) {
         const sw = this.curStep % 2 === 1 ? stepSec * this.swing : 0;
         const stageInfo = this.getStageInfo(this.barCount);
-        this.scheduleStep(ctx, this.masterGain, this.curStep, this.nextNoteTime + sw, stageInfo);
+        this.scheduleStep(ctx, this.masterGain, this.curStep, this.nextNoteTime + sw, stageInfo, this.barCount);
         const s = this.curStep;
         const b = this.barCount;
         const delayMs = Math.max(0, (this.nextNoteTime - ctx.currentTime) * 1000);
@@ -670,8 +687,9 @@ export class CrossMashAudioEngine {
     for (let i = 0; i < totalSteps; i++) {
       const s = i % 16;
       const sw = s % 2 === 1 ? stepSec * this.swing : 0;
-      const stageInfo = this.getStageInfo(Math.floor(i / 16));
-      this.scheduleStep(off, comp, s, 0.04 + i * stepSec + sw, stageInfo);
+      const bIdx = Math.floor(i / 16);
+      const stageInfo = this.getStageInfo(bIdx);
+      this.scheduleStep(off, comp, s, 0.04 + i * stepSec + sw, stageInfo, bIdx);
     }
     const rendered = await off.startRendering();
     return { blob: encodeAudioBufferToWavBlob(rendered), duration: rendered.duration, bars: targetBars };

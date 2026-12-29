@@ -3,7 +3,7 @@ import { CrossMashAudioEngine, ACCENT_SOUNDS, downloadBlob } from "./audio-engin
 import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
-import { ARRANGEMENT_PRESETS, getTotalArrangementBars, getStageTimeRange } from "./arranger.js";
+import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, CHORD_CHOICES, formatChordToken, getTotalArrangementBars, getStageTimeRange } from "./arranger.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -34,6 +34,9 @@ const boothCurr = document.getElementById("boothCurr");
 const beatStatus = document.getElementById("beatStatus");
 const arrangeSel = document.getElementById("arrangeSel");
 const accentSoundSel = document.getElementById("accentSoundSel");
+const chordProgSel = document.getElementById("chordProgSel");
+const chordBarStrip = document.getElementById("chordBarStrip");
+const liveChordBadge = document.getElementById("liveChordBadge");
 const stageStrip = document.getElementById("stageStrip");
 const boothStageStrip = document.getElementById("boothStageStrip");
 const stageCounter = document.getElementById("stageCounter");
@@ -235,13 +238,80 @@ accentSoundSel.addEventListener("change", () => {
   beatStatus.textContent = `Row 4 / Chorus Hook swapped to ${ACCENT_SOUNDS[engine.accentSound].label}!`;
 });
 
+// 🎸 4-Bar Live Chord Progression Builder
+Object.entries(CHORD_PROGRESSIONS).forEach(([k, info]) => {
+  const o = document.createElement("option");
+  o.value = k;
+  o.textContent = info.label;
+  if (k === engine.chordProgKey) o.selected = true;
+  chordProgSel.appendChild(o);
+});
+
+function renderChordStrip(activeBar = engine.barCount) {
+  const root = MUSICAL_KEYS[engine.keyName] || 36;
+  const activeBars = engine.getActiveChordBars();
+  const activeSlot = ((activeBar % 4) + 4) % 4;
+  const curChord = engine.getChordForBar(activeBar);
+  if (liveChordBadge) {
+    liveChordBadge.textContent = curChord.active
+      ? `Playing Bar ${activeSlot + 1}: ${curChord.label}`
+      : `Auto Riff Key: ${curChord.label}`;
+  }
+  chordBarStrip.innerHTML = "";
+  const displayBars = activeBars || engine.customChords;
+  for (let i = 0; i < 4; i++) {
+    const tok = displayBars[i] || "0_m";
+    const card = document.createElement("div");
+    card.className = `chord-card${engine.isPlaying && i === activeSlot ? " now" : ""}`;
+    const barLbl = document.createElement("div");
+    barLbl.className = "cbar";
+    barLbl.textContent = `Bar ${i + 1}`;
+    const nameEl = document.createElement("div");
+    nameEl.className = "cname";
+    nameEl.textContent = activeBars ? formatChordToken(tok, root) : "Auto";
+    const sel = document.createElement("select");
+    CHORD_CHOICES.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.token;
+      opt.textContent = `${formatChordToken(c.token, root)} (${c.deg.split(" ")[0]})`;
+      if (c.token === tok) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", () => {
+      if (engine.chordProgKey !== "custom") {
+        engine.customChords = [...(activeBars || engine.customChords)];
+        engine.chordProgKey = "custom";
+        chordProgSel.value = "custom";
+      }
+      engine.customChords[i] = sel.value;
+      renderChordStrip(engine.barCount);
+      beatStatus.textContent = `🎸 Custom Bar ${i + 1} set to ${formatChordToken(sel.value, root)}!`;
+    });
+    card.appendChild(barLbl);
+    card.appendChild(nameEl);
+    card.appendChild(sel);
+    chordBarStrip.appendChild(card);
+  }
+}
+
+chordProgSel.addEventListener("change", () => {
+  engine.chordProgKey = chordProgSel.value;
+  const p = CHORD_PROGRESSIONS[engine.chordProgKey];
+  if (p && p.bars) engine.customChords = [...p.bars];
+  renderChordStrip(engine.barCount);
+  beatStatus.textContent = `🎸 Chord Progression: ${p.label}`;
+});
+
 // Step visual callback
 engine.onStep = (step, bar, stageInfo) => {
   seqGrid.querySelectorAll(".pad.now").forEach((el) => el.classList.remove("now"));
   seqGrid.querySelectorAll(`.pad[data-step="${step}"]`).forEach((el) => el.classList.add("now"));
   if (step === 0 && stageInfo) {
     renderStageStrips(stageInfo);
-    const tag = `🎤 ${stageInfo.name.toUpperCase()} (BAR ${stageInfo.barInStage}/${stageInfo.barsInStage}) — ${stageInfo.cue}`;
+    renderChordStrip(bar);
+    const chNow = engine.getChordForBar(bar);
+    const chTxt = chNow.active ? ` · [${chNow.label}]` : "";
+    const tag = `🎤 ${stageInfo.name.toUpperCase()} (BAR ${stageInfo.barInStage}/${stageInfo.barsInStage})${chTxt} — ${stageInfo.cue}`;
     if (kTag) kTag.textContent = tag;
     if (boothTag) boothTag.textContent = tag;
   }
@@ -278,7 +348,7 @@ riffSel.addEventListener("change", () => {
   engine.loadRiff(riffSel.value);
   renderSequencer();
 });
-keySel.addEventListener("change", () => { engine.keyName = keySel.value; });
+keySel.addEventListener("change", () => { engine.keyName = keySel.value; renderChordStrip(engine.barCount); });
 dropSel.addEventListener("change", () => { engine.dropMode = dropSel.value; });
 bpmSlider.addEventListener("input", () => { engine.bpm = Number(bpmSlider.value); bpmVal.textContent = String(engine.bpm); });
 gritSlider.addEventListener("input", () => { engine.grit = Number(gritSlider.value) / 100; gritVal.textContent = `${gritSlider.value}%`; });
@@ -340,6 +410,7 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   syncSlidersFromEngine();
   renderSequencer();
   renderStageStrips(engine.getStageInfo(0));
+  renderChordStrip(0);
 
   teleEditor.value = [
     "Up before the sparrows when the sun starts to glow",
@@ -371,6 +442,9 @@ document.getElementById("btnWonderRock").addEventListener("click", () => {
   engine.setArrangement("metal_mosh");
   booth.activeSectionId = ARRANGEMENT_PRESETS.metal_mosh.stages[0].id;
   engine.accentSound = "cowbell";
+  engine.chordProgKey = "epic_metal";
+  engine.customChords = [...CHORD_PROGRESSIONS.epic_metal.bars];
+  chordProgSel.value = "epic_metal";
   // Theatrical acoustic-to-epic-gallop stadium rock pattern
   engine.grid.kick    = [1, 0, 1, 0,  0, 0, 1, 0,  1, 0, 1, 0,  0, 1, 1, 0];
   engine.grid.snare   = [0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 1];
@@ -387,6 +461,7 @@ document.getElementById("btnWonderRock").addEventListener("click", () => {
   syncSlidersFromEngine();
   renderSequencer();
   renderStageStrips(engine.getStageInfo(0));
+  renderChordStrip(0);
 
   teleEditor.value = [
     "High above the clouds where the thunder guitars roar...",
@@ -975,6 +1050,7 @@ applyVibe("crossmash");
 refreshTeleLines();
 renderLooperCards();
 renderStageStrips(engine.getStageInfo(0));
+renderChordStrip(0);
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

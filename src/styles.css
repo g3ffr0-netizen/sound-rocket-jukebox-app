@@ -610,3 +610,29 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
 .ov-big-btn.recording { background: linear-gradient(135deg, #ef4444, #7f1d1d); animation: pulseRec 0.9s infinite; }
 .ov-big-btn.saved { background: linear-gradient(135deg, #059669, #047857); border-color: #6ee7b7; box-shadow: 0 0 22px rgba(16, 185, 129, 0.55); }
 .ov-post-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+
+/* 🎸 4-Bar Live Chord Progression Builder */
+.chord-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.chord-card {
+  background: var(--panel2);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.12s ease;
+}
+.chord-card.now {
+  background: linear-gradient(135deg, rgba(139,92,246,0.35), rgba(245,158,11,0.32));
+  border-color: #fde68a;
+  box-shadow: 0 0 14px rgba(251,191,36,0.45);
+}
+.chord-card .cbar { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.chord-card .cname { font-size: 18px; font-weight: 900; color: #fde68a; line-height: 1.1; }
+.chord-card select { padding: 4px; font-size: 11px; text-align: center; }

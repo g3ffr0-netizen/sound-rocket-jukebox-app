@@ -7,7 +7,7 @@ import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS, filterPresetsByVibe } from "../src/
 import { detectPitchYIN } from "../src/vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "../src/lyric-writer.js";
 import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
-import { ARRANGEMENT_PRESETS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, getStageTimeRange } from "../src/arranger.js";
+import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, getStageTimeRange, resolveChordForBar, formatChordToken } from "../src/arranger.js";
 import { VocalBoothEngine } from "../src/vocal-engine.js";
 import { ACCENT_SOUNDS } from "../src/audio-engine.js";
 
@@ -93,9 +93,15 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v22") && swSrc.includes("./src/arranger.js"));
+assert.ok(swSrc.includes("song-lab-v23") && swSrc.includes("./src/arranger.js"));
 for (const k of ["cowbell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
-assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v22 UX controls");
+assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="chordProgSel"') && html.includes('id="chordBarStrip"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v23 UX controls");
+// 7. Validate 4-Bar Chord Progression math (A Minor = MIDI 45 -> Am, F, G, Am!)
+assert.equal(formatChordToken("0_m", 45), "Am");
+assert.equal(formatChordToken("8_M", 45), "F");
+assert.equal(formatChordToken("10_M", 45), "G");
+const c1 = resolveChordForBar(CHORD_PROGRESSIONS.epic_metal.bars, 1, 45, "A Minor");
+assert.equal(c1.label, "F"); assert.equal(c1.semitone, 8); assert.equal(c1.quality, "M");
 assert.ok(!html.includes("btnCowChicken") && !html.includes("chkElectroVoice"), "Cow & Chicken preset should be cleanly removed");
 
 // 6. Section recorder / full-song mixer

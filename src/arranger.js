@@ -126,3 +126,61 @@ export function resolveStageAtBar(presetKey, barIndex = 0) {
   }
   return null;
 }
+
+// ---- 🎸 4-Bar Live Chord Progression Engine (Works across all 10 keys & future .WAV guitars!) ----
+export const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+export const CHORD_CHOICES = [
+  { token: "0_M", deg: "I (Major)" },
+  { token: "0_m", deg: "i (Minor)" },
+  { token: "2_m", deg: "ii (Minor)" },
+  { token: "3_M", deg: "bIII (Rock)" },
+  { token: "4_m", deg: "iii (Minor)" },
+  { token: "5_M", deg: "IV (Major)" },
+  { token: "5_m", deg: "iv (Minor)" },
+  { token: "7_M", deg: "V (Major)" },
+  { token: "7_m", deg: "v (Minor)" },
+  { token: "8_M", deg: "bVI (Epic)" },
+  { token: "9_m", deg: "vi (Minor)" },
+  { token: "10_M", deg: "bVII (Pub Rock)" },
+];
+
+export const CHORD_PROGRESSIONS = {
+  preset: { label: "🎛️ Follow Riff Preset (Auto)", bars: null },
+  pop_anthem: { label: "🔥 Pop / Stadium Anthem (I – V – vi – IV)", bars: ["0_M", "7_M", "9_m", "5_M"] },
+  pub_rock: { label: "🍺 Aussie Pub Rock (I – bVII – IV – I)", bars: ["0_M", "10_M", "5_M", "0_M"] },
+  epic_metal: { label: "🤘 Epic Metal / Wonder-Rock (i – bVI – bVII – i)", bars: ["0_m", "8_M", "10_M", "0_m"] },
+  sad_ballad: { label: "💔 Real-Story Anthem (i – bVI – bIII – bVII)", bars: ["0_m", "8_M", "3_M", "10_M"] },
+  blues_rock: { label: "🤠 Classic Rock / Blues (I – I – IV – V)", bars: ["0_M", "0_M", "5_M", "7_M"] },
+  dark_drill: { label: "🚀 Dark Drill / Club (i – i – bVI – V)", bars: ["0_m", "0_m", "8_M", "7_M"] },
+  custom: { label: "✍️ Custom (Pick Your Own 4 Bars!)", bars: ["0_m", "8_M", "10_M", "0_m"] },
+};
+
+export function formatChordToken(token, rootMidi = 36) {
+  const [semiStr, qual] = String(token || "0_m").split("_");
+  const semi = Number(semiStr) || 0;
+  const note = NOTE_NAMES[((rootMidi + semi) % 12 + 12) % 12];
+  return qual === "m" ? `${note}m` : note;
+}
+
+export function resolveChordForBar(progressionBars, barIndex = 0, rootMidi = 36, keyName = "C Minor") {
+  const slot = ((barIndex % 4) + 4) % 4;
+  if (!progressionBars || !progressionBars.length) {
+    const isMin = String(keyName).includes("Minor");
+    const note = NOTE_NAMES[((rootMidi % 12) + 12) % 12];
+    return { active: false, semitone: 0, quality: isMin ? "m" : "M", label: isMin ? `${note}m` : note, barSlot: slot };
+  }
+  const tok = progressionBars[slot % progressionBars.length] || "0_m";
+  const [semiStr, qual] = String(tok).split("_");
+  const semitone = Number(semiStr) || 0;
+  const quality = qual === "m" ? "m" : "M";
+  return {
+    active: true,
+    semitone,
+    quality,
+    token: tok,
+    label: formatChordToken(tok, rootMidi),
+    barSlot: slot,
+  };
+}
+

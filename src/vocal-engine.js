@@ -357,7 +357,7 @@ export class VocalBoothEngine {
       const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
       const barIdx = (this.engine.selectedStageStartBar || 0) + Math.floor(i / 16);
       const stageInfo = this.engine.getStageInfo ? this.engine.getStageInfo(barIdx) : null;
-      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo);
+      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo, barIdx);
     }
   }
 
@@ -371,8 +371,9 @@ export class VocalBoothEngine {
     for (let i = 0; i < bars * 16; i++) {
       const s = i % 16;
       const sw = s % 2 === 1 ? stepSec * this.engine.swing : 0;
-      const stageInfo = this.engine.getStageInfo(startBar + Math.floor(i / 16));
-      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo);
+      const bIdx = startBar + Math.floor(i / 16);
+      const stageInfo = this.engine.getStageInfo(bIdx);
+      this.engine.scheduleStep(ctx, bg, s, startAt + i * stepSec + sw, stageInfo, bIdx);
     }
   }
 
