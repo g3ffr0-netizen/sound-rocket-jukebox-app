@@ -356,6 +356,53 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   beatStatus.textContent = "🐦 KOOKABELL CLUB MIX LOADED! Hit ▶ PLAY BEAT (wait for Stage 3 Peak Drop!)";
 });
 
+// 1-Tap 🐄🐔 COW & CHICKEN 20-Year Power-Chord Riff Preset
+document.getElementById("btnCowChicken").addEventListener("click", () => {
+  applyVibe("crossmash");
+  const dName = "🪩 80s Aussie Pub Rock Stomp";
+  const rName = "🤘 Drop-D Heavy Chug Guitars";
+  const kName = Object.keys(MUSICAL_KEYS).find((k) => k.startsWith("E Minor")) || "C Minor (Drill / Trap)";
+  engine.loadDrum(dName);
+  engine.loadRiff(rName);
+  engine.keyName = kName;
+  engine.bpm = 122;
+  engine.swing = 0.06;
+  engine.grit = 0.65;
+  engine.setArrangement("pub_anthem");
+  booth.activeSectionId = ARRANGEMENT_PRESETS.pub_anthem.stages[0].id;
+  engine.accentSound = "cowbell";
+  // Exact 16-step COW (heavy punch) + CHICK-EN / CHICKY-CHICKY (fast syncopated chug) pocket!
+  engine.grid.kick    = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 0, 1, 0];
+  engine.grid.snare   = [0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 1];
+  engine.grid.hat     = [1, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 0,  1, 1, 1, 1];
+  engine.grid.cowbell = [1, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0,  0, 0, 1, 0];
+  engine.grid.bass    = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 1, 0, 1];
+  engine.grid.chord   = [1, 0, 0, 0,  1, 0, 0, 0,  1, 0, 1, 0,  1, 1, 1, 0];
+
+  drumSel.value = dName;
+  riffSel.value = rName;
+  keySel.value = kName;
+  arrangeSel.value = "pub_anthem";
+  accentSoundSel.value = "cowbell";
+  syncSlidersFromEngine();
+  renderSequencer();
+  renderStageStrips(engine.getStageInfo(0));
+
+  teleEditor.value = [
+    "COW! — COW! — CHICK-EN...",
+    "CHICK-EN — CHICK-EN — COW!",
+    "COW! — COW! — CHICK-EN — CHICKY CHICKY COW!",
+    "A ca-COW! ca-COW! CHICKY CHICKY — OW!",
+    "Turn the amps up loud, let the power chords roar!",
+    "COW COW CHICKEN shaking up the pub floor!",
+    "Switch the beat to Metal, Disco, Drill, or Country too —",
+    "COW COW CHICKEN CHICKY CHICKY COW — WOO!",
+  ].join("\n");
+  refreshTeleLines();
+  engine.playSfx("cowbell");
+  beatStatus.textContent = "🐄🐔 COW & CHICKEN RIFF LOADED! Hit ▶ PLAY BEAT — then swap Drums or Melody to hear it in ANY genre!";
+});
+
 // Giant Step-2 Button: Jump straight from Beat Mash -> Vocal Booth (no download/upload needed!)
 document.getElementById("btnNextToBooth").addEventListener("click", () => {
   engine.stop();
