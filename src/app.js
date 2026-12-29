@@ -201,7 +201,7 @@ function renderStageStrips(info = engine.getStageInfo(0)) {
     btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey)} Bars)`;
   }
   renderSectionMixList();
-  btnExportBeat.textContent = preset.loopSingle ? "⬇ 8-Bar Beat (.WAV)" : `⬇ ${getTotalArrangementBars(engine.arrangementKey)}-Bar Full Song Beat (.WAV)`;
+  btnExportBeat.textContent = preset.loopSingle ? "💾 Download 8-Bar Beat Only (.WAV)" : `💾 Download ${getTotalArrangementBars(engine.arrangementKey)}-Bar Beat Only (.WAV)`;
 }
 
 Object.entries(ARRANGEMENT_PRESETS).forEach(([k, p]) => {
@@ -354,6 +354,77 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   refreshTeleLines();
   engine.playSfx("kookabell");
   beatStatus.textContent = "🐦 KOOKABELL CLUB MIX LOADED! Hit ▶ PLAY BEAT (wait for Stage 3 Peak Drop!)";
+});
+
+// Giant Step-2 Button: Jump straight from Beat Mash -> Vocal Booth (no download/upload needed!)
+document.getElementById("btnNextToBooth").addEventListener("click", () => {
+  engine.stop();
+  btnPlayBeat.textContent = "▶ PLAY BEAT";
+  btnPlayBeat.classList.remove("playing");
+  document.querySelectorAll(".nav-btn").forEach((x) => x.classList.toggle("active", x.dataset.tab === "tab-booth"));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-booth"));
+  refreshStageUi();
+  boothStatus.textContent = "✅ Your beat is already loaded & ready! Pick a section pill above and tap the big red Record button!";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// Pre-Loaded Basic Starter Beat per Genre (for beginners & young DJs to build layer-by-layer)
+const GENRE_STARTERS = {
+  rocket: {
+    name: "Hip-Hop / Drill Basic Starter",
+    bpm: 136,
+    kick:    [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+    snare:   [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    hat:     [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+    cowbell: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    bass:    [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+    chord:   [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+  },
+  jukebox: {
+    name: "Pub Rock / Disco Basic Starter",
+    bpm: 120,
+    kick:    [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    snare:   [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:     [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+    cowbell: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    bass:    [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    chord:   [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+  },
+  metal: {
+    name: "Heavy Metal Basic Starter",
+    bpm: 148,
+    kick:    [1,0,1,0, 0,0,0,0, 1,0,1,0, 0,0,0,0],
+    snare:   [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:     [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+    cowbell: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    bass:    [1,0,1,0, 0,0,0,0, 1,0,1,0, 0,0,0,0],
+    chord:   [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+  },
+  doof: {
+    name: "Club / Bush Doof Basic Starter",
+    bpm: 132,
+    kick:    [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+    snare:   [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:     [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    cowbell: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    bass:    [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+    chord:   [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+  },
+};
+
+document.getElementById("btnBasicStarter").addEventListener("click", () => {
+  const key = GENRE_STARTERS[activeVibe] ? activeVibe : "jukebox";
+  const st = GENRE_STARTERS[key];
+  engine.bpm = st.bpm;
+  engine.grid.kick = [...st.kick];
+  engine.grid.snare = [...st.snare];
+  engine.grid.hat = [...st.hat];
+  engine.grid.cowbell = [...st.cowbell];
+  engine.grid.bass = [...st.bass];
+  engine.grid.chord = [...st.chord];
+  syncSlidersFromEngine();
+  renderSequencer();
+  beatStatus.textContent = `🐣 Loaded ${st.name}! Press ▶ PLAY BEAT and tap empty squares on Row 4, Bass & Riff to build it up!`;
 });
 
 btnExportBeat.addEventListener("click", async () => {

@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v16 · 🐦 Kookabell Club Mix & 🐇 Matetrix Looper</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v17 · 🐦 Kookabell Mix · 🐣 Basic Beat Builder · Step-2 Flow</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -41,8 +41,13 @@
         <button id="btnPlayBeat" class="btn btn-play" type="button">▶ PLAY BEAT</button>
         <button id="btnWildMash" class="btn btn-mash" type="button">🎲 WILD CROSS-MASH</button>
         <button id="btnKookabellMix" class="btn" style="background:linear-gradient(135deg,#f59e0b,#b45309);border-color:#fde68a;color:#110d17;" type="button">🐦 KOOKABELL CLUB MIX</button>
-        <button id="btnExportBeat" class="btn btn-export" type="button">⬇ Export 16-Bar Song Beat (.WAV)</button>
+        <button id="btnExportBeat" class="btn btn-export" type="button">💾 Download Beat File Only (.WAV)</button>
       </div>
+
+      <button id="btnNextToBooth" class="btn btn-rec-hero" style="min-height:52px;font-size:14px;background:linear-gradient(135deg,#059669,#0284c7);border-color:#6ee7b7;box-shadow:0 0 16px rgba(16,185,129,0.4);" type="button">
+        🎤 Ready to Record Over This Beat? Tap Here for Step 2 →<br>
+        <small style="font-weight:600;opacity:0.92;">No saving or uploading needed — your beat comes straight with you automatically!</small>
+      </button>
 
       <div class="arrange-box">
         <div class="arrange-head">
@@ -110,13 +115,17 @@
 
       <div class="seq-wrap">
         <div class="arrange-head" style="margin-bottom:8px;flex-wrap:wrap;">
-          <div class="hint">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to turn a hit ON or OFF. Use the Row 4 Swap dropdown to turn Cowbell into Kookabell, Laser Zap, Airhorn, or Siren — it automatically blasts in your Big Chorus!">?</button></div>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#fde68a;">
-            Row 4 / Chorus Hook:
-            <select id="accentSoundSel" style="width:auto;padding:5px 8px;font-size:12px;"></select>
-          </label>
+          <div class="hint">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to turn a hit ON or OFF. Tap 🐣 Basic Starter Beat to strip your genre back to a simple beat you can build on layer by layer!">?</button></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button id="btnBasicStarter" class="btn" style="min-height:32px;padding:4px 10px;font-size:11px;background:rgba(16,185,129,0.2);border-color:#6ee7b7;color:#a7f3d0;" type="button">🐣 Load Basic Starter Beat</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#fde68a;">
+              Row 4 / Chorus Hook:
+              <select id="accentSoundSel" style="width:auto;padding:5px 8px;font-size:12px;"></select>
+            </label>
+          </div>
         </div>
         <div id="seqGrid"></div>
+        <div class="hint" style="margin-top:6px;font-size:11px;color:#a7f3d0;"><strong>🐣 Build-a-Beat Order:</strong> 1. Kick (thump) → 2. Snare (head-nod) → 3. Hi-Hat (speed) → 4. Hook (Cowbell / Kookabell) → 5. Bass (rumble) → 6. Riff (melody). Tap any square live!</div>
       </div>
 
       <div class="karaoke">
@@ -334,7 +343,20 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
       <h3 class="section-title">📖 How to Make Your Own Song (Step-by-Step)</h3>
       <button id="btnCloseGuideTop" class="btn" style="min-height:36px;padding:6px 12px;" type="button">✕</button>
     </div>
-    <p class="hint">Take your time — zero timers, zero pressure, zero music-school jargon. Just follow these 4 easy steps at your own pace:</p>
+    <p class="hint">Take your time — zero timers, zero pressure, zero music-school jargon. <strong>Important: you NEVER need to save or upload your beat between tabs</strong> — Song Lab carries your beat straight into Vocal Booth and Matetrix Looper automatically!</p>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:5px;">
+      <strong style="color:#6ee7b7;">🗺️ What Every Section of Song Lab Does</strong>
+      <div class="hint"><strong>• 🎛️ Beat Mash:</strong> Pick a genre world, mash any Drums × Melody, set your 5-Stage Song Arrangement, or tap <strong>🐣 Load Basic Starter Beat</strong> to build your own beat square-by-square.</div>
+      <div class="hint"><strong>• ✍️ Song Writer:</strong> Cook serious songs, anthems, rap bars, metal, country, or pub roasts — then load the lyrics onto your giant karaoke screen.</div>
+      <div class="hint"><strong>• 🎤 Vocal Booth:</strong> Sing or rap <strong>one section at a time</strong> using the giant red Record button, hear the full song stitched together, stamp live SFX, and download your finished track (.WAV).</div>
+      <div class="hint"><strong>• 🐇 Matetrix Looper:</strong> Tap <strong>⚡ Load Beat → Track 1</strong> to bring your beat in, then pass the phone to 3 mates to stack live loops on Tracks 2–4!</div>
+    </div>
+
+    <div class="sbox" style="display:flex;flex-direction:column;gap:5px;">
+      <strong style="color:#fde68a;">🐣 How to Build on a Basic Beat (For Beginners &amp; Young DJs)</strong>
+      <div class="hint">Tap <strong>🐣 Load Basic Starter Beat</strong> on Beat Mash and press Play. Start with just Kick &amp; Snare, then tap squares to add <strong>Hi-Hats</strong> (energy), <strong>Row 4 Hook</strong> (try swapping Cowbell → 🐦 Kookabell or ⚡ Laser!), <strong>Bass</strong> (weight), and <strong>Riff</strong> (catchy melody).</div>
+    </div>
 
     <div class="sbox" style="display:flex;flex-direction:column;gap:6px;">
       <strong style="color:#fde68a;">Step 1 · Pick a Beat You Like (Beat Mash Tab)</strong>
