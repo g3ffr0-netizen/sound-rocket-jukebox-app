@@ -201,7 +201,7 @@ export class VocalBoothEngine {
       return;
     }
 
-    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm);
+    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm, this.engine.stageBars);
     this.activeSectionId = range.stageId;
     this.stopMix();
     this.engine.stop();
@@ -414,7 +414,7 @@ export class VocalBoothEngine {
     const ctx = this.engine.ensureContext();
     this.stopMix();
     this.engine.stop();
-    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm);
+    const range = getStageTimeRange(this.engine.arrangementKey, stageId, this.engine.bpm, this.engine.stageBars);
     const isMinor = this.engine.keyName.includes("Minor");
     const comp = this._newMixBus(ctx);
     const startAt = ctx.currentTime + 0.06;
@@ -437,7 +437,7 @@ export class VocalBoothEngine {
     this.engine.stop();
     const key = this.engine.arrangementKey;
     const preset = ARRANGEMENT_PRESETS[key] || ARRANGEMENT_PRESETS.standard;
-    const totalBars = getTotalArrangementBars(key);
+    const totalBars = getTotalArrangementBars(key, this.engine.stageBars);
     const barSec = (60.0 / this.engine.bpm) * 4.0;
     const totalSec = totalBars * barSec;
     const isMinor = this.engine.keyName.includes("Minor");
@@ -448,7 +448,7 @@ export class VocalBoothEngine {
     preset.stages.forEach((stg, idx) => {
       const take = this.sectionTakes[stg.id];
       if (!take || take.muted) return;
-      const r = getStageTimeRange(key, idx, this.engine.bpm);
+      const r = getStageTimeRange(key, idx, this.engine.bpm, this.engine.stageBars);
       const tuned = applyAutoTuneBuffer(ctx, take.buffer, this.autoTuneStrength, 36, isMinor);
       this.activeSources.push(this._wireFx(ctx, tuned, comp, startAt + r.startSec, take.volume, r.durSec + 0.35));
     });
@@ -506,7 +506,7 @@ export class VocalBoothEngine {
     const ctx = this.engine.ensureContext();
     const key = this.engine.arrangementKey;
     const preset = ARRANGEMENT_PRESETS[key] || ARRANGEMENT_PRESETS.standard;
-    const totalBars = getTotalArrangementBars(key);
+    const totalBars = getTotalArrangementBars(key, this.engine.stageBars);
     const barSec = (60.0 / this.engine.bpm) * 4.0;
     const totalSec = totalBars * barSec;
     const isMinor = this.engine.keyName.includes("Minor");
@@ -524,7 +524,7 @@ export class VocalBoothEngine {
     preset.stages.forEach((stg, idx) => {
       const take = this.sectionTakes[stg.id];
       if (!take || take.muted) return;
-      const r = getStageTimeRange(key, idx, this.engine.bpm);
+      const r = getStageTimeRange(key, idx, this.engine.bpm, this.engine.stageBars);
       const tuned = applyAutoTuneBuffer(ctx, take.buffer, this.autoTuneStrength, 36, isMinor);
       this._wireFx(off, tuned, comp, 0.04 + r.startSec, take.volume, r.durSec + 0.35);
       vocalSections++;

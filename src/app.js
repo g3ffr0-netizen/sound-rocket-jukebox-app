@@ -3,7 +3,7 @@ import { CrossMashAudioEngine, ACCENT_SOUNDS, downloadBlob } from "./audio-engin
 import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
-import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, CHORD_CHOICES, formatChordToken, getTotalArrangementBars, getStageTimeRange } from "./arranger.js";
+import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, CHORD_CHOICES, SECTION_STYLES, formatChordToken, getTotalArrangementBars, getStageTimeRange, getStageBars } from "./arranger.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -41,6 +41,12 @@ const liveChordBadge = document.getElementById("liveChordBadge");
 const stageStrip = document.getElementById("stageStrip");
 const boothStageStrip = document.getElementById("boothStageStrip");
 const stageCounter = document.getElementById("stageCounter");
+const secEditTitle = document.getElementById("secEditTitle");
+const secStyleSel = document.getElementById("secStyleSel");
+const secBarsSel = document.getElementById("secBarsSel");
+const btnCopySectionAll = document.getElementById("btnCopySectionAll");
+const btnResetSection = document.getElementById("btnResetSection");
+const seqSectionBadge = document.getElementById("seqSectionBadge");
 const kTag = document.getElementById("kTag");
 const boothTag = document.getElementById("boothTag");
 
@@ -100,8 +106,25 @@ function refreshTeleLines() {
   }
 }
 
+function syncSectionEditorBar() {
+  const preset = ARRANGEMENT_PRESETS[engine.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+  const stg = preset.stages.find((s) => s.id === engine.editingStageId) || preset.stages[0];
+  if (!stg) return;
+  const curStyle = engine.sectionStyles[stg.id] || stg.style || "full";
+  const curBars = getStageBars(stg, engine.stageBars);
+  if (secEditTitle) secEditTitle.textContent = `🎛️ Editing: ${stg.name}`;
+  if (seqSectionBadge) seqSectionBadge.textContent = `Editing: ${stg.name}`;
+  if (secStyleSel && secStyleSel.options.length) secStyleSel.value = curStyle;
+  if (secBarsSel) {
+    secBarsSel.disabled = !!preset.loopSingle;
+    secBarsSel.value = String(curBars);
+  }
+}
+
 function renderSequencer() {
   seqGrid.innerHTML = "";
+  const activeGrid = engine.getActiveEditGrid();
+  syncSectionEditorBar();
   const rows = [
     ["kick", "Kick"],
     ["snare", "Snare/Clap"],
@@ -120,11 +143,11 @@ function renderSequencer() {
     for (let s = 0; s < 16; s++) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `pad ${key}${engine.grid[key][s] ? " on" : ""}`;
+      btn.className = `pad ${key}${activeGrid[key][s] ? " on" : ""}`;
       btn.dataset.step = String(s);
       btn.addEventListener("click", () => {
-        engine.grid[key][s] = engine.grid[key][s] ? 0 : 1;
-        btn.classList.toggle("on", !!engine.grid[key][s]);
+        activeGrid[key][s] = activeGrid[key][s] ? 0 : 1;
+        btn.classList.toggle("on", !!activeGrid[key][s]);
       });
       row.appendChild(btn);
     }
@@ -177,17 +200,19 @@ function renderStageStrips(info = engine.getStageInfo(0)) {
       btn.type = "button";
       const active = idx === info.stageIndex;
       const recorded = !!booth.getSectionTake(stg.id);
+      const sBars = getStageBars(stg, engine.stageBars);
       btn.className = `stage-pill${active ? " active" : ""}${recorded ? " recorded" : ""}`;
-      const sub = preset.loopSingle ? "Looping" : (active && engine.isPlaying ? `Bar ${info.barInStage} of ${info.barsInStage}` : `${stg.bars} Bars`);
+      const sub = preset.loopSingle ? "Looping" : (active && engine.isPlaying ? `Bar ${info.barInStage} of ${info.barsInStage}` : `${sBars} Bar${sBars === 1 ? "" : "s"}`);
       btn.innerHTML = `<span>${recorded ? "✅ " : ""}${stg.name}</span><small>${sub}</small>`;
       btn.addEventListener("click", () => {
         booth.activeSectionId = stg.id;
         engine.jumpToStage(idx);
         const si = engine.getStageInfo(engine.barCount);
         renderStageStrips(si);
+        renderSequencer();
         if (kTag) kTag.textContent = si.cue;
         if (boothTag) boothTag.textContent = si.cue;
-        beatStatus.textContent = `Jumped to ${si.name}!`;
+        beatStatus.textContent = `🎛️ Editing ${si.name} — tap any square below to customize just this section!`;
       });
       strip.appendChild(btn);
     });
@@ -201,11 +226,54 @@ function renderStageStrips(info = engine.getStageInfo(0)) {
       ? `🔄 RE-RECORD: ${activeStg.name.toUpperCase()} (Saved ✅)`
       : `🔴 HIT HERE TO RECORD SECTION: ${activeStg.name.toUpperCase()}`;
   }
+  const totalSongBars = getTotalArrangementBars(engine.arrangementKey, engine.stageBars);
   if (btnPlayFullSong && !booth.isPlayingFullSong) {
-    btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey)} Bars)`;
+    btnPlayFullSong.textContent = `▶ Play Full Song (${totalSongBars} Bars)`;
   }
   renderSectionMixList();
-  btnExportBeat.textContent = preset.loopSingle ? "💾 Download 8-Bar Beat Only (.WAV)" : `💾 Download ${getTotalArrangementBars(engine.arrangementKey)}-Bar Beat Only (.WAV)`;
+  btnExportBeat.textContent = preset.loopSingle ? "💾 Download 8-Bar Beat Only (.WAV)" : `💾 Download ${totalSongBars}-Bar Beat Only (.WAV)`;
+  syncSectionEditorBar();
+}
+
+if (secStyleSel) {
+  Object.entries(SECTION_STYLES).forEach(([k, label]) => {
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = label;
+    secStyleSel.appendChild(o);
+  });
+  secStyleSel.addEventListener("change", () => {
+    engine.setStageStyle(engine.editingStageId, secStyleSel.value);
+    renderSequencer();
+    beatStatus.textContent = `🎛️ Updated ${secEditTitle ? secEditTitle.textContent.replace("🎛️ Editing: ", "") : engine.editingStageId} feel to ${SECTION_STYLES[secStyleSel.value]}!`;
+  });
+}
+
+if (secBarsSel) {
+  secBarsSel.addEventListener("change", () => {
+    const bars = Number(secBarsSel.value) || 2;
+    engine.setStageBars(engine.editingStageId, bars);
+    const si = engine.getStageInfo(engine.barCount);
+    renderStageStrips(si);
+    beatStatus.textContent = `🎛️ Section length set to ${bars} bar${bars === 1 ? "" : "s"} (${getTotalArrangementBars(engine.arrangementKey, engine.stageBars)} bars total)!`;
+  });
+}
+
+if (btnCopySectionAll) {
+  btnCopySectionAll.addEventListener("click", () => {
+    engine.copySectionGridToAll(engine.editingStageId);
+    renderSequencer();
+    beatStatus.textContent = `📋 Copied this section's 16-step beat to all sections!`;
+  });
+}
+
+if (btnResetSection) {
+  btnResetSection.addEventListener("click", () => {
+    engine.resetSectionGrid(engine.editingStageId);
+    renderStageStrips(engine.getStageInfo(engine.barCount));
+    renderSequencer();
+    beatStatus.textContent = `↩ Reset this section back to its preset default!`;
+  });
 }
 
 Object.entries(ARRANGEMENT_PRESETS).forEach(([k, p]) => {
@@ -220,6 +288,7 @@ arrangeSel.addEventListener("change", () => {
   booth.activeSectionId = (ARRANGEMENT_PRESETS[arrangeSel.value] || ARRANGEMENT_PRESETS.standard).stages[0].id;
   const si = engine.getStageInfo(0);
   renderStageStrips(si);
+  renderSequencer();
   if (kTag) kTag.textContent = si.cue;
   if (boothTag) boothTag.textContent = si.cue;
   beatStatus.textContent = `Arrangement set: ${ARRANGEMENT_PRESETS[arrangeSel.value].label}`;
@@ -305,9 +374,10 @@ chordProgSel.addEventListener("change", () => {
 
 // Step visual callback
 engine.onStep = (step, bar, stageInfo) => {
-  seqGrid.querySelectorAll(".pad.now").forEach((el) => el.classList.remove("now"));
-  seqGrid.querySelectorAll(`.pad[data-step="${step}"]`).forEach((el) => el.classList.add("now"));
   if (step === 0 && stageInfo) {
+    const stageChanged = engine.editingStageId !== stageInfo.stageId;
+    engine.editingStageId = stageInfo.stageId;
+    if (stageChanged) renderSequencer();
     renderStageStrips(stageInfo);
     renderChordStrip(bar);
     const chNow = engine.getChordForBar(bar);
@@ -316,6 +386,8 @@ engine.onStep = (step, bar, stageInfo) => {
     if (kTag) kTag.textContent = tag;
     if (boothTag) boothTag.textContent = tag;
   }
+  seqGrid.querySelectorAll(".pad.now").forEach((el) => el.classList.remove("now"));
+  seqGrid.querySelectorAll(`.pad[data-step="${step}"]`).forEach((el) => el.classList.add("now"));
   if (step === 0 && teleLines.length) {
     const idx = bar % teleLines.length;
     kCurr.textContent = teleLines[idx];
@@ -427,6 +499,7 @@ document.getElementById("btnKookabellMix").addEventListener("click", () => {
   booth.activeSectionId = ARRANGEMENT_PRESETS.doof_drop.stages[0].id;
   engine.accentSound = "kookabell";
   engine.grid.cowbell = [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+  engine.rebuildSectionGrids();
 
   drumSel.value = dName;
   riffSel.value = rName;
@@ -478,6 +551,7 @@ document.getElementById("btnWonderRock").addEventListener("click", () => {
   engine.grid.cowbell = [1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 1, 0];
   engine.grid.bass    = [1, 0, 1, 0,  0, 0, 1, 0,  1, 0, 1, 0,  1, 0, 1, 0];
   engine.grid.chord   = [1, 0, 0, 1,  0, 0, 1, 0,  1, 0, 0, 1,  0, 1, 1, 0];
+  engine.rebuildSectionGrids();
 
   drumSel.value = dName;
   riffSel.value = rName;
@@ -564,20 +638,21 @@ document.getElementById("btnBasicStarter").addEventListener("click", () => {
   const key = GENRE_STARTERS[activeVibe] ? activeVibe : "jukebox";
   const st = GENRE_STARTERS[key];
   engine.bpm = st.bpm;
-  engine.grid.kick = [...st.kick];
-  engine.grid.snare = [...st.snare];
-  engine.grid.hat = [...st.hat];
-  engine.grid.cowbell = [...st.cowbell];
-  engine.grid.bass = [...st.bass];
-  engine.grid.chord = [...st.chord];
+  const g = engine.getActiveEditGrid();
+  g.kick = [...st.kick];
+  g.snare = [...st.snare];
+  g.hat = [...st.hat];
+  g.cowbell = [...st.cowbell];
+  g.bass = [...st.bass];
+  g.chord = [...st.chord];
   syncSlidersFromEngine();
   renderSequencer();
-  beatStatus.textContent = `🐣 Loaded ${st.name}! Press ▶ PLAY BEAT and tap empty squares on Row 4, Bass & Riff to build it up!`;
+  beatStatus.textContent = `🐣 Loaded ${st.name} into this section! Press ▶ PLAY BEAT and tap empty squares to build it up!`;
 });
 
 btnExportBeat.addEventListener("click", async () => {
   btnExportBeat.disabled = true;
-  const totalBars = getTotalArrangementBars(engine.arrangementKey);
+  const totalBars = getTotalArrangementBars(engine.arrangementKey, engine.stageBars);
   beatStatus.textContent = `Rendering ${totalBars}-Bar Song Beat (.WAV)...`;
   try {
     const res = await engine.renderBarsWav(totalBars);
@@ -636,7 +711,7 @@ function activePreset() {
   return ARRANGEMENT_PRESETS[engine.arrangementKey] || ARRANGEMENT_PRESETS.standard;
 }
 function idleInfo() {
-  const r = getStageTimeRange(engine.arrangementKey, booth.activeSectionId, engine.bpm);
+  const r = getStageTimeRange(engine.arrangementKey, booth.activeSectionId, engine.bpm, engine.stageBars);
   return engine.getStageInfo(r.startBar);
 }
 function refreshStageUi() {
@@ -652,7 +727,7 @@ function renderSectionMixList() {
     row.className = "sec-mix-row";
     const name = document.createElement("div");
     name.className = "sec-name";
-    name.innerHTML = `${stg.name}<small>${stg.bars} bars · ${take ? `✅ ${take.duration.toFixed(1)}s${take.muted ? " (muted)" : ""}` : "Beat only"}</small>`;
+    name.innerHTML = `${stg.name}<small>${getStageBars(stg, engine.stageBars)} bars · ${take ? `✅ ${take.duration.toFixed(1)}s${take.muted ? " (muted)" : ""}` : "Beat only"}</small>`;
     row.appendChild(name);
 
     const mk = (label, fn, disabled = false) => {
@@ -690,7 +765,8 @@ function syncOverlayHeader(stageId) {
   const stg = preset.stages[idx];
   ovStageId = stg.id;
   booth.activeSectionId = stg.id;
-  ovStageBadge.textContent = `SECTION ${idx + 1} OF ${preset.stages.length} · ${stg.name.toUpperCase()} (${stg.bars} BARS)`;
+  const stgBars = getStageBars(stg, engine.stageBars);
+  ovStageBadge.textContent = `SECTION ${idx + 1} OF ${preset.stages.length} · ${stg.name.toUpperCase()} (${stgBars} BARS)`;
   ovCue.textContent = stg.cue;
   const n = preset.stages.length;
   let lines = teleLines.slice();
@@ -701,7 +777,7 @@ function syncOverlayHeader(stageId) {
   ovLyrics.textContent = lines.length ? lines.join("\n") : "Sing or rap whatever you like for this section!";
   ovNext.textContent = "";
   ovBarLabel.textContent = "Ready to record this section";
-  ovBarCount.textContent = `0 / ${stg.bars} Bars`;
+  ovBarCount.textContent = `0 / ${stgBars} Bars`;
   ovBarFill.style.width = "0%";
   const next = preset.stages[idx + 1];
   btnOvNext.textContent = next ? `➡ Next: ${next.short}` : "🎧 Done — Mix Full Song";
@@ -779,7 +855,7 @@ btnOpenRecOverlay.addEventListener("click", () => openRecOverlay(booth.activeSec
 
 // ---- Full song playback, SFX overdubs, bounce ----
 function resetFullSongButton() {
-  btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey)} Bars)`;
+  btnPlayFullSong.textContent = `▶ Play Full Song (${getTotalArrangementBars(engine.arrangementKey, engine.stageBars)} Bars)`;
   btnPlayFullSong.classList.remove("playing");
   songMixProg.style.width = "0%";
 }

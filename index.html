@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v23 · 🎸 4-Bar Live Chord Builder · ⚡ Wonder-Rock · 🐦 Kookabell</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v27 · 🎬 Per-Section Editable Beat Stages · 🎸 Real Studio Kit</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -54,15 +54,6 @@
         🎤 Ready to Record Over This Beat? Tap Here for Step 2 →<br>
         <small style="font-weight:600;opacity:0.92;">No saving or uploading needed — your beat comes straight with you automatically!</small>
       </button>
-
-      <div class="arrange-box">
-        <div class="arrange-head">
-          <label for="arrangeSel">🎬 Song Arrangement (Auto-Changing Beat Stages) <button class="help-q" type="button" data-tip="Song Arrangement: Makes your beat evolve like a real record (Intro → Verse → Big Chorus → Breakdown → Finale)! Tap any stage pill below to jump straight to it, or pick Single Beat Loop to jam on one beat forever.">?</button></label>
-          <span id="stageCounter" class="stage-counter">Bar 1 / 16</span>
-        </div>
-        <select id="arrangeSel"></select>
-        <div id="stageStrip" class="stage-strip"></div>
-      </div>
 
       <div class="grid-2">
         <div class="field">
@@ -128,9 +119,32 @@
         <div id="chordBarStrip" class="chord-strip"></div>
       </div>
 
+      <div class="arrange-box">
+        <div class="arrange-head">
+          <label for="arrangeSel">🎬 Song Arrangement (Tap Any Section to Edit Its Beat!) <button class="help-q" type="button" data-tip="Song Arrangement: Each section (Intro, Verse, Chorus, Breakdown, Outro) now has its OWN editable 16-step beat below! Tap any section pill to inspect &amp; tweak its squares, change its feel, or adjust its bar length.">?</button></label>
+          <span id="stageCounter" class="stage-counter">Bar 1 / 16</span>
+        </div>
+        <select id="arrangeSel"></select>
+        <div id="stageStrip" class="stage-strip"></div>
+        <div id="sectionEditorBar" class="sbox" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:4px;border-color:rgba(251,191,36,0.45);">
+          <strong id="secEditTitle" style="font-size:12px;color:#fde68a;">🎛️ Editing: 1. Intro</strong>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <select id="secStyleSel" aria-label="Section feel" style="width:auto;padding:5px 8px;font-size:12px;"></select>
+            <select id="secBarsSel" aria-label="Section bar length" style="width:auto;padding:5px 8px;font-size:12px;">
+              <option value="1">1 Bar</option>
+              <option value="2">2 Bars</option>
+              <option value="4">4 Bars</option>
+              <option value="8">8 Bars</option>
+            </select>
+            <button id="btnCopySectionAll" class="btn" style="min-height:32px;padding:4px 9px;font-size:11px;" type="button" title="Copy this section's 16-step beat to every section">📋 Copy → All</button>
+            <button id="btnResetSection" class="btn" style="min-height:32px;padding:4px 9px;font-size:11px;" type="button" title="Reset this section back to preset default">↩ Reset</button>
+          </div>
+        </div>
+      </div>
+
       <div class="seq-wrap">
         <div class="arrange-head" style="margin-bottom:8px;flex-wrap:wrap;">
-          <div class="hint">16-Step Cross-Mash Sequencer <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to turn a hit ON or OFF. Tap 🐣 Basic Starter Beat to strip your genre back to a simple beat you can build on layer by layer!">?</button></div>
+          <div class="hint" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">16-Step Cross-Mash Sequencer <span id="seqSectionBadge" class="stage-counter">1. Intro</span> <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to edit the CURRENTLY SELECTED song section above (Intro, Verse, Chorus, Breakdown, or Outro)! Each section remembers its own beat.">?</button></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button id="btnBasicStarter" class="btn" style="min-height:32px;padding:4px 10px;font-size:11px;background:rgba(16,185,129,0.2);border-color:#6ee7b7;color:#a7f3d0;" type="button">🐣 Load Basic Starter Beat</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#fde68a;">

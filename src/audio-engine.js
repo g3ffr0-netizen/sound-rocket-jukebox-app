@@ -4,7 +4,7 @@
  */
 
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
-import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, resolveChordForBar } from "./arranger.js";
+import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, resolveChordForBar, buildStageGridFromStyle } from "./arranger.js";
 
 export const STUDIO_SAMPLE_META = {
   kick: { url: "assets/samples/kick.wav", rootMidi: null },
@@ -150,6 +150,11 @@ export class CrossMashAudioEngine {
       bass: [...RIFF_ERAS[this.riffName].bass],
       chord: [...RIFF_ERAS[this.riffName].chord],
     };
+    this.sectionGrids = {};
+    this.sectionStyles = {};
+    this.stageBars = {};
+    this.editingStageId = "intro";
+    this.rebuildSectionGrids();
   }
 
   ensureContext() {
@@ -261,7 +266,74 @@ export class CrossMashAudioEngine {
   }
 
   getStageInfo(bar = this.barCount) {
-    return resolveStageAtBar(this.arrangementKey, bar);
+    const info = resolveStageAtBar(this.arrangementKey, bar, this.stageBars);
+    if (info && this.sectionStyles[info.stageId]) {
+      return { ...info, style: this.sectionStyles[info.stageId] };
+    }
+    return info;
+  }
+
+  rebuildSectionGrids(onlyStageId = null) {
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+    preset.stages.forEach((stg) => {
+      if (onlyStageId && stg.id !== onlyStageId) return;
+      const style = this.sectionStyles[stg.id] || stg.style || "full";
+      this.sectionStyles[stg.id] = style;
+      this.sectionGrids[stg.id] = buildStageGridFromStyle(this.grid, style);
+    });
+    if (!preset.stages.some((s) => s.id === this.editingStageId)) {
+      this.editingStageId = preset.stages[0].id;
+    }
+  }
+
+  getGridForStage(stageId = this.editingStageId) {
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+    const stg = preset.stages.find((s) => s.id === stageId) || preset.stages[0];
+    if (!this.sectionGrids[stg.id]) {
+      const style = this.sectionStyles[stg.id] || stg.style || "full";
+      this.sectionStyles[stg.id] = style;
+      this.sectionGrids[stg.id] = buildStageGridFromStyle(this.grid, style);
+    }
+    return this.sectionGrids[stg.id];
+  }
+
+  getActiveEditGrid() {
+    return this.getGridForStage(this.editingStageId);
+  }
+
+  setStageStyle(stageId, style) {
+    this.sectionStyles[stageId] = style;
+    this.sectionGrids[stageId] = buildStageGridFromStyle(this.grid, style);
+  }
+
+  setStageBars(stageId, bars) {
+    const clamped = Math.max(1, Math.min(16, Number(bars) | 0));
+    this.stageBars[stageId] = clamped;
+  }
+
+  copySectionGridToAll(sourceStageId = this.editingStageId) {
+    const src = this.getGridForStage(sourceStageId);
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+    preset.stages.forEach((stg) => {
+      this.sectionGrids[stg.id] = {
+        kick: [...src.kick],
+        snare: [...src.snare],
+        hat: [...src.hat],
+        cowbell: [...src.cowbell],
+        bass: [...src.bass],
+        chord: [...src.chord],
+      };
+      this.sectionStyles[stg.id] = "full";
+    });
+  }
+
+  resetSectionGrid(stageId = this.editingStageId) {
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+    const stg = preset.stages.find((s) => s.id === stageId);
+    if (!stg) return;
+    this.sectionStyles[stg.id] = stg.style;
+    delete this.stageBars[stg.id];
+    this.sectionGrids[stg.id] = buildStageGridFromStyle(this.grid, stg.style);
   }
 
   getActiveChordBars() {
@@ -277,16 +349,24 @@ export class CrossMashAudioEngine {
 
   setArrangement(key) {
     this.arrangementKey = ARRANGEMENT_PRESETS[key] ? key : "standard";
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey];
     this.selectedStageStartBar = 0;
     this.barCount = 0;
     this.curStep = 0;
+    this.sectionStyles = {};
+    this.stageBars = {};
+    this.editingStageId = preset.stages[0].id;
+    this.rebuildSectionGrids();
   }
 
   jumpToStage(stageIndex) {
-    const startBar = getStageStartBar(this.arrangementKey, stageIndex);
+    const preset = ARRANGEMENT_PRESETS[this.arrangementKey] || ARRANGEMENT_PRESETS.standard;
+    const idx = Math.max(0, Math.min(preset.stages.length - 1, stageIndex | 0));
+    const startBar = getStageStartBar(this.arrangementKey, idx, this.stageBars);
     this.selectedStageStartBar = startBar;
     this.barCount = startBar;
     this.curStep = 0;
+    this.editingStageId = preset.stages[idx].id;
   }
 
   loadDrum(name) {
@@ -300,6 +380,7 @@ export class CrossMashAudioEngine {
     this.grid.snare = [...d.snare];
     this.grid.hat = [...d.hat];
     this.grid.cowbell = [...d.cowbell];
+    this.rebuildSectionGrids();
   }
 
   loadRiff(name) {
@@ -308,6 +389,7 @@ export class CrossMashAudioEngine {
     const r = RIFF_ERAS[name];
     this.grid.bass = [...r.bass];
     this.grid.chord = [...r.chord];
+    this.rebuildSectionGrids();
   }
 
   trigKick(ctx, dest, t) {
@@ -667,62 +749,30 @@ export class CrossMashAudioEngine {
     const chordMidi = ch.active ? root + ch.semitone : root + r.chord_roots[step];
     const chordQual = ch.active ? ch.quality : null;
 
+    const resolvedStage = stageInfo && typeof stageInfo === "object" ? stageInfo : this.getStageInfo(barIndex);
+    const activeGrid = resolvedStage ? this.getGridForStage(resolvedStage.stageId) : this.grid;
+
     if (this.dropMode === "none") {
-      const style = typeof stageInfo === "string" ? stageInfo : (stageInfo ? stageInfo.style : this.getStageInfo().style);
-      const isLastBar = !!(stageInfo && typeof stageInfo === "object" && stageInfo.isLastBarOfStage);
-      const bassNow = () => { if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice); };
-      const chordNow = () => { if (this.grid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual); };
-      const pickup = () => { if (isLastBar && (step === 12 || step === 14)) this.trigSnare(ctx, dest, t, false); };
-      if (style === "acapella") return;
-      if (style === "clap_along") {
-        if (step % 4 === 0) this.trigSnare(ctx, dest, t, true);
-        bassNow(); pickup();
-        return;
+      const style = typeof stageInfo === "string" ? stageInfo : (resolvedStage ? resolvedStage.style : "full");
+      const isLastBar = !!(resolvedStage && resolvedStage.isLastBarOfStage);
+      const isClapStage = style === "clap_along" || this.drumName.includes("Disco");
+      const isOpenHat = (style === "chorus_lift" || this.drumName.includes("Disco")) && step % 4 === 2;
+      if (activeGrid.kick[step]) this.trigKick(ctx, dest, t);
+      if (activeGrid.snare[step]) this.trigSnare(ctx, dest, t, isClapStage);
+      else if (style !== "acapella" && isLastBar && (step === 14) && (style === "intro_strip" || style === "verse_tight" || style === "clap_along" || style === "riff_solo")) {
+        this.trigSnare(ctx, dest, t, false);
       }
-      if (style === "riff_solo") {
-        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
-        bassNow(); chordNow(); pickup();
-        return;
-      }
-      if (style === "halftime") {
-        if (step === 0 || step === 10) this.trigKick(ctx, dest, t);
-        if (step === 8 || (isLastBar && step === 14)) this.trigSnare(ctx, dest, t, false);
-        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
-        bassNow(); chordNow();
-        return;
-      }
-      if (style === "intro_strip") {
-        if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
-        if ((step === 0 || step === 8) && this.grid.bass[step]) bassNow();
-        chordNow(); pickup();
-        return;
-      }
-      if (style === "verse_tight") {
-        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
-        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
-        if (this.grid.hat[step]) this.trigHat(ctx, dest, t, false);
-        bassNow();
-        if (step % 4 === 0) chordNow();
-        if (isLastBar && step === 14 && !this.grid.snare[14]) this.trigSnare(ctx, dest, t, false);
-        return;
-      }
-      if (style === "chorus_lift") {
-        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
-        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
-        if (step % 4 === 2) this.trigHat(ctx, dest, t, true);
-        else if (this.grid.hat[step]) this.trigHat(ctx, dest, t, false);
-        if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
-        else if (step === 0 || step === 8) this.trigAccent(ctx, dest, t);
-        bassNow(); chordNow();
-        return;
-      }
-      // "full" falls through to the classic grid playback below
+      if (activeGrid.hat[step]) this.trigHat(ctx, dest, t, isOpenHat);
+      if (activeGrid.cowbell[step]) this.trigAccent(ctx, dest, t);
+      if (activeGrid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
+      if (activeGrid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual);
+      return;
     }
 
     if (this.dropMode === "acapella") return;
     if (this.dropMode === "clap_along") {
       if (step % 4 === 0) this.trigSnare(ctx, dest, t, true);
-      if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
+      if (activeGrid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
       return;
     }
 
@@ -733,14 +783,14 @@ export class CrossMashAudioEngine {
         if (step === 8) this.trigSnare(ctx, dest, t, false);
         if (step % 4 === 0) this.trigHat(ctx, dest, t, false);
       } else {
-        if (this.grid.kick[step]) this.trigKick(ctx, dest, t);
-        if (this.grid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
-        if (this.grid.hat[step]) this.trigHat(ctx, dest, t, this.drumName.includes("Disco") && step % 4 === 2);
-        if (this.grid.cowbell[step]) this.trigAccent(ctx, dest, t);
+        if (activeGrid.kick[step]) this.trigKick(ctx, dest, t);
+        if (activeGrid.snare[step]) this.trigSnare(ctx, dest, t, this.drumName.includes("Disco"));
+        if (activeGrid.hat[step]) this.trigHat(ctx, dest, t, this.drumName.includes("Disco") && step % 4 === 2);
+        if (activeGrid.cowbell[step]) this.trigAccent(ctx, dest, t);
       }
     }
-    if (this.grid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
-    if (this.grid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual);
+    if (activeGrid.bass[step]) this.trigBass(ctx, dest, t, bassMidi, r.voice);
+    if (activeGrid.chord[step]) this.trigChord(ctx, dest, t, chordMidi, r.voice, chordQual);
   }
 
   start() {
@@ -780,7 +830,7 @@ export class CrossMashAudioEngine {
 
   async renderBarsWav(bars = null) {
     this.ensureContext();
-    const targetBars = bars || getTotalArrangementBars(this.arrangementKey);
+    const targetBars = bars || getTotalArrangementBars(this.arrangementKey, this.stageBars);
     bars = targetBars;
     const sr = 44100;
     const stepSec = 60.0 / this.bpm / 4.0;

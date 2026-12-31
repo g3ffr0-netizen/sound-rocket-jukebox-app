@@ -60,22 +60,29 @@ function getPreset(key) {
   return ARRANGEMENT_PRESETS[key] || ARRANGEMENT_PRESETS.standard;
 }
 
-export function getTotalArrangementBars(presetKey) {
-  const p = getPreset(presetKey);
-  if (p.loopSingle) return 8;
-  return p.stages.reduce((n, s) => n + s.bars, 0);
+export function getStageBars(stage, barOverrides = null) {
+  if (barOverrides && stage && Number(barOverrides[stage.id]) > 0) {
+    return Math.max(1, Math.min(16, Number(barOverrides[stage.id]) | 0));
+  }
+  return stage ? stage.bars : 4;
 }
 
-export function getStageStartBar(presetKey, stageIndex) {
+export function getTotalArrangementBars(presetKey, barOverrides = null) {
+  const p = getPreset(presetKey);
+  if (p.loopSingle) return 8;
+  return p.stages.reduce((n, s) => n + getStageBars(s, barOverrides), 0);
+}
+
+export function getStageStartBar(presetKey, stageIndex, barOverrides = null) {
   const p = getPreset(presetKey);
   if (p.loopSingle) return 0;
   const idx = Math.max(0, Math.min(p.stages.length - 1, stageIndex | 0));
   let sum = 0;
-  for (let i = 0; i < idx; i++) sum += p.stages[i].bars;
+  for (let i = 0; i < idx; i++) sum += getStageBars(p.stages[i], barOverrides);
   return sum;
 }
 
-export function getStageTimeRange(presetKey, stageIdOrIndex, bpm = 120) {
+export function getStageTimeRange(presetKey, stageIdOrIndex, bpm = 120, barOverrides = null) {
   const key = ARRANGEMENT_PRESETS[presetKey] ? presetKey : "standard";
   const p = ARRANGEMENT_PRESETS[key];
   let idx = 0;
@@ -86,9 +93,9 @@ export function getStageTimeRange(presetKey, stageIdOrIndex, bpm = 120) {
   }
   const stage = p.stages[idx];
   const barSec = (60.0 / Math.max(40, bpm)) * 4.0;
-  const totalSongBars = p.loopSingle ? 8 : p.stages.reduce((n, s) => n + s.bars, 0);
-  const startBar = p.loopSingle ? 0 : getStageStartBar(key, idx);
-  const bars = stage.bars;
+  const totalSongBars = p.loopSingle ? 8 : p.stages.reduce((n, s) => n + getStageBars(s, barOverrides), 0);
+  const startBar = p.loopSingle ? 0 : getStageStartBar(key, idx, barOverrides);
+  const bars = getStageBars(stage, barOverrides);
   return {
     stageIndex: idx, stageId: stage.id, name: stage.name, short: stage.short,
     startBar, bars, startSec: startBar * barSec, durSec: bars * barSec,
@@ -96,7 +103,7 @@ export function getStageTimeRange(presetKey, stageIdOrIndex, bpm = 120) {
   };
 }
 
-export function resolveStageAtBar(presetKey, barIndex = 0) {
+export function resolveStageAtBar(presetKey, barIndex = 0, barOverrides = null) {
   const key = ARRANGEMENT_PRESETS[presetKey] ? presetKey : "standard";
   const p = ARRANGEMENT_PRESETS[key];
   if (p.loopSingle) {
@@ -108,23 +115,115 @@ export function resolveStageAtBar(presetKey, barIndex = 0) {
       barInSong: b + 1, style: "full", cue: s.cue, isStageStart: b === 0, isLastBarOfStage: false,
     };
   }
-  const totalBars = p.stages.reduce((n, s) => n + s.bars, 0);
+  const totalBars = p.stages.reduce((n, s) => n + getStageBars(s, barOverrides), 0);
   const wrapped = ((barIndex % totalBars) + totalBars) % totalBars;
   let acc = 0;
   for (let i = 0; i < p.stages.length; i++) {
     const s = p.stages[i];
-    if (wrapped < acc + s.bars) {
+    const sBars = getStageBars(s, barOverrides);
+    if (wrapped < acc + sBars) {
       const barInStage = wrapped - acc + 1;
       return {
         presetKey: key, loopSingle: false, stageIndex: i, stageId: s.id,
-        name: s.name, short: s.short, barInStage, barsInStage: s.bars, totalBars,
+        name: s.name, short: s.short, barInStage, barsInStage: sBars, totalBars,
         barInSong: wrapped + 1, style: s.style, cue: s.cue,
-        isStageStart: barInStage === 1, isLastBarOfStage: barInStage === s.bars,
+        isStageStart: barInStage === 1, isLastBarOfStage: barInStage === sBars,
       };
     }
-    acc += s.bars;
+    acc += sBars;
   }
   return null;
+}
+
+export const SECTION_STYLES = {
+  full: "🎛️ Full Band / Custom",
+  intro_strip: "🎸 Intro Strip (Build-Up)",
+  verse_tight: "🎤 Tight Verse Pocket",
+  chorus_lift: "🔥 Big Chorus Lift (+Hook)",
+  halftime: "💥 Half-Time Heavy Drop",
+  clap_along: "👏 Pub Clap-Along",
+  riff_solo: "🎸 Riff / Melody Solo",
+  acapella: "🎤 Acapella Stop (Silent)",
+};
+
+export function buildStageGridFromStyle(baseGrid, style = "full") {
+  const zeros = () => new Array(16).fill(0);
+  const copy = (row) => (Array.isArray(row) && row.length === 16 ? [...row] : zeros());
+  const g = {
+    kick: copy(baseGrid.kick),
+    snare: copy(baseGrid.snare),
+    hat: copy(baseGrid.hat),
+    cowbell: copy(baseGrid.cowbell),
+    bass: copy(baseGrid.bass),
+    chord: copy(baseGrid.chord),
+  };
+  if (style === "acapella") {
+    return { kick: zeros(), snare: zeros(), hat: zeros(), cowbell: zeros(), bass: zeros(), chord: zeros() };
+  }
+  if (style === "intro_strip") {
+    return {
+      kick: zeros(),
+      snare: zeros(),
+      hat: Array.from({ length: 16 }, (_, s) => (s % 4 === 0 ? 1 : 0)),
+      cowbell: zeros(),
+      bass: Array.from({ length: 16 }, (_, s) => ((s === 0 || s === 8) && g.bass[s] ? 1 : 0)),
+      chord: g.chord,
+    };
+  }
+  if (style === "verse_tight") {
+    return {
+      kick: g.kick,
+      snare: g.snare,
+      hat: g.hat,
+      cowbell: zeros(),
+      bass: g.bass,
+      chord: Array.from({ length: 16 }, (_, s) => (s % 4 === 0 && g.chord[s] ? 1 : 0)),
+    };
+  }
+  if (style === "chorus_lift") {
+    const hook = [...g.cowbell];
+    hook[0] = 1;
+    hook[8] = 1;
+    return {
+      kick: g.kick,
+      snare: g.snare,
+      hat: Array.from({ length: 16 }, (_, s) => (s % 4 === 2 ? 1 : g.hat[s])),
+      cowbell: hook,
+      bass: g.bass,
+      chord: g.chord,
+    };
+  }
+  if (style === "halftime") {
+    return {
+      kick: Array.from({ length: 16 }, (_, s) => (s === 0 || s === 10 ? 1 : 0)),
+      snare: Array.from({ length: 16 }, (_, s) => (s === 8 ? 1 : 0)),
+      hat: Array.from({ length: 16 }, (_, s) => (s % 4 === 0 ? 1 : 0)),
+      cowbell: zeros(),
+      bass: g.bass,
+      chord: g.chord,
+    };
+  }
+  if (style === "clap_along") {
+    return {
+      kick: zeros(),
+      snare: Array.from({ length: 16 }, (_, s) => (s % 4 === 0 ? 1 : 0)),
+      hat: zeros(),
+      cowbell: zeros(),
+      bass: g.bass,
+      chord: zeros(),
+    };
+  }
+  if (style === "riff_solo") {
+    return {
+      kick: zeros(),
+      snare: zeros(),
+      hat: Array.from({ length: 16 }, (_, s) => (s % 4 === 0 ? 1 : 0)),
+      cowbell: zeros(),
+      bass: g.bass,
+      chord: g.chord,
+    };
+  }
+  return g;
 }
 
 // ---- 🎸 4-Bar Live Chord Progression Engine (Works across all 10 keys & future .WAV guitars!) ----
