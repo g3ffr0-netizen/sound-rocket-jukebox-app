@@ -93,9 +93,20 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v40") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav") && swSrc.includes("./assets/samples/whistle.wav") && swSrc.includes("./assets/samples/clap.wav") && swSrc.includes("./assets/samples/kooka.wav") && swSrc.includes("./assets/samples/horn.wav") && swSrc.includes("./assets/samples/hellyeah.wav") && swSrc.includes("./assets/samples/crash.wav") && swSrc.includes("./assets/samples/acoustic.wav") && swSrc.includes("./assets/samples/siren.wav"));
+assert.ok(swSrc.includes("song-lab-v41") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav") && swSrc.includes("./assets/samples/whistle.wav") && swSrc.includes("./assets/samples/clap.wav") && swSrc.includes("./assets/samples/kooka.wav") && swSrc.includes("./assets/samples/horn.wav") && swSrc.includes("./assets/samples/hellyeah.wav") && swSrc.includes("./assets/samples/crash.wav") && swSrc.includes("./assets/samples/acoustic.wav") && swSrc.includes("./assets/samples/siren.wav"));
 assert.ok(html.includes('id="mixDrums"') && html.includes('id="mixBass"') && html.includes('id="mixGuitar"') && html.includes('id="mixSfx"'), "Expected Live Mini Mixer sliders");
 assert.ok(html.includes('id="btnAutoShuffle"') && html.includes('id="shuffleGenreSel"') && html.includes('id="shuffleBarsSel"') && !html.includes('id="gritSlider"') && !html.includes('id="swingSlider"'), "Expected Auto-Shuffle Jukebox and removed Grit/Swing sliders");
+// Verify real-time setMix clamping & snapshot persistence
+const mixEng = new CrossMashAudioEngine();
+mixEng.setMix("bass", 1.35);
+mixEng.setMix("guitar", 0.65);
+assert.equal(mixEng.mix.bass, 1.35);
+assert.equal(mixEng.mix.guitar, 0.65);
+const mixSnap = mixEng.exportBeatSnapshot("Mix Test");
+const mixEng2 = new CrossMashAudioEngine();
+mixEng2.importBeatSnapshot(mixSnap);
+assert.equal(mixEng2.mix.bass, 1.35);
+assert.equal(mixEng2.mix.guitar, 0.65);
 // Validate Song Arrangement sits right above the 16-Step Sequencer, in-sequencer Play/Stop, split Studio Drums/Band, & Save/Load Beat slots
 assert.ok(html.indexOf('id="arrangeSel"') > html.indexOf('id="chordBarStrip"') && html.indexOf('id="arrangeSel"') < html.indexOf('id="seqGrid"'), "Song Arrangement must sit right above the 16-Step Sequencer");
 assert.ok(html.includes('id="btnStudioKit"') && html.includes('id="btnStudioBand"') && html.includes('id="btnSeqPlay"') && html.includes('id="btnSaveBeat"') && html.includes('id="savedBeatSel"') && html.includes('id="btnLoadBeat"'), "Expected split Studio Drums/Band, Play/Stop, and Save/Load Beat controls");

@@ -178,18 +178,22 @@ function syncSlidersFromEngine() {
   if (mixDrums && engine.mix) {
     mixDrums.value = String(Math.round(engine.mix.drums * 100));
     if (mixDrumsVal) mixDrumsVal.textContent = `${mixDrums.value}%`;
+    engine.setMix("drums", engine.mix.drums);
   }
   if (mixBass && engine.mix) {
     mixBass.value = String(Math.round(engine.mix.bass * 100));
     if (mixBassVal) mixBassVal.textContent = `${mixBass.value}%`;
+    engine.setMix("bass", engine.mix.bass);
   }
   if (mixGuitar && engine.mix) {
     mixGuitar.value = String(Math.round(engine.mix.guitar * 100));
     if (mixGuitarVal) mixGuitarVal.textContent = `${mixGuitar.value}%`;
+    engine.setMix("guitar", engine.mix.guitar);
   }
   if (mixSfx && engine.mix) {
     mixSfx.value = String(Math.round(engine.mix.sfx * 100));
     if (mixSfxVal) mixSfxVal.textContent = `${mixSfx.value}%`;
+    engine.setMix("sfx", engine.mix.sfx);
   }
 }
 
@@ -556,7 +560,7 @@ if (shuffleBarsSel) {
   });
 }
 
-// Live Mini Mixer sliders (Drums, Bass, Guitar, SFX)
+// Live Mini Mixer sliders (Drums, Bass, Guitar, SFX) — real-time WebAudio sub-bus faders!
 [
   [mixDrums, mixDrumsVal, "drums"],
   [mixBass, mixBassVal, "bass"],
@@ -564,10 +568,12 @@ if (shuffleBarsSel) {
   [mixSfx, mixSfxVal, "sfx"],
 ].forEach(([sl, lbl, key]) => {
   if (!sl) return;
-  sl.addEventListener("input", () => {
-    engine.mix[key] = Number(sl.value) / 100;
+  const onSlide = () => {
+    engine.setMix(key, Number(sl.value) / 100);
     if (lbl) lbl.textContent = `${sl.value}%`;
-  });
+  };
+  sl.addEventListener("input", onSlide);
+  sl.addEventListener("change", onSlide);
 });
 
 // Pre-warm all 17 real studio WAV samples on the very first touch/click so even Tap #1 is instant!

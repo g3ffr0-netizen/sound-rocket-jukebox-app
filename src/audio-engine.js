@@ -155,6 +155,7 @@ export class CrossMashAudioEngine {
     this.useRealBand = false;
     this._cowbellFlip = 0;
     this.mix = { drums: 1.0, bass: 1.0, guitar: 1.0, sfx: 1.0 };
+    this.buses = null;
     this.sampleBuffers = {};
     this.samplesLoaded = false;
     this._sampleLoadPromise = null;
@@ -179,30 +180,42 @@ export class CrossMashAudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
 
-      // Gentle 65 Hz highpass + 6.5 kHz warmth rolloff stops tiny phone speakers from rattling or buzzing
+      // Gentle 42 Hz sub-rumble filter + 7.5 kHz warmth rolloff preserves deep real bass while keeping speakers clean
       const hp = this.ctx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 65;
+      hp.frequency.value = 42;
       hp.Q.value = 0.7;
 
       const warmLp = this.ctx.createBiquadFilter();
       warmLp.type = "lowpass";
-      warmLp.frequency.value = 6500;
+      warmLp.frequency.value = 7500;
       warmLp.Q.value = 0.6;
 
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
+      comp.threshold.value = -12;
       comp.knee.value = 14;
-      comp.ratio.value = 6;
-      comp.attack.value = 0.003;
-      comp.release.value = 0.12;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.09;
 
       const limiter = this.ctx.createWaveShaper();
       limiter.curve = makeSoftClipCurve();
       limiter.oversample = "2x";
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.55;
+      this.masterGain.gain.value = 0.65;
+
+      // Dedicated real-time mixer buses so dragging Drums / Bass / Guitar / SFX updates live audio instantaneously!
+      this.buses = {
+        drums: this.ctx.createGain(),
+        bass: this.ctx.createGain(),
+        guitar: this.ctx.createGain(),
+        sfx: this.ctx.createGain(),
+      };
+      ["drums", "bass", "guitar", "sfx"].forEach((ch) => {
+        this.buses[ch].gain.value = this.mix[ch];
+        this.buses[ch].connect(this.masterGain);
+      });
 
       this.masterGain.connect(hp);
       hp.connect(warmLp);
@@ -220,28 +233,58 @@ export class CrossMashAudioEngine {
     return this.ctx;
   }
 
+  setMix(channel, value) {
+    if (!this.mix || !(channel in this.mix)) return;
+    const clamped = Math.max(0, Math.min(1.5, Number(value) || 0));
+    this.mix[channel] = clamped;
+    if (this.buses && this.buses[channel] && this.ctx) {
+      try {
+        this.buses[channel].gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.015);
+      } catch (_) {
+        this.buses[channel].gain.value = clamped;
+      }
+    }
+  }
+
+  _channelBus(ctx, dest, channel) {
+    if (ctx === this.ctx && dest === this.masterGain && this.buses && this.buses[channel]) {
+      return { out: this.buses[channel], scale: 1.0 };
+    }
+    return { out: dest, scale: this.mix && channel in this.mix ? this.mix[channel] : 1.0 };
+  }
+
   async loadStudioSamples() {
     const ctx = this.ensureContext();
-    if (this.samplesLoaded) return true;
+    const allKeys = Object.keys(STUDIO_SAMPLE_META);
+    const missing = allKeys.filter((k) => !this.sampleBuffers[k]);
+    if (!missing.length) {
+      this.samplesLoaded = true;
+      return true;
+    }
     if (this._sampleLoadPromise) return this._sampleLoadPromise;
     this._sampleLoadPromise = (async () => {
-      const entries = Object.entries(STUDIO_SAMPLE_META);
-      await Promise.all(
-        entries.map(async ([key, meta]) => {
-          const resp = await fetch(meta.url);
-          if (!resp.ok) throw new Error(`Failed to load ${meta.url}`);
-          const arr = await resp.arrayBuffer();
-          this.sampleBuffers[key] = await ctx.decodeAudioData(arr);
-        })
-      );
-      this.samplesLoaded = true;
+      const coreOrder = ["kick", "snare", "hihat", "bass1", "bass2", "guitar1", "guitar2", "acoustic"];
+      const coreKeys = missing.filter((k) => coreOrder.includes(k));
+      const extraKeys = missing.filter((k) => !coreOrder.includes(k));
+      const loadOne = async (key) => {
+        const meta = STUDIO_SAMPLE_META[key];
+        const resp = await fetch(meta.url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${meta.url}`);
+        const arr = await resp.arrayBuffer();
+        this.sampleBuffers[key] = await ctx.decodeAudioData(arr);
+      };
+      // Load core band/drum WAVs first, then SFX — using allSettled so one missing/slow clip NEVER kills Bass & Guitar!
+      await Promise.allSettled(coreKeys.map(loadOne));
+      await Promise.allSettled(extraKeys.map(loadOne));
+      const loadedCount = Object.keys(this.sampleBuffers).length;
+      if (loadedCount === 0) throw new Error("No studio WAVs could be loaded");
+      this.samplesLoaded = loadedCount === allKeys.length;
       return true;
     })();
     try {
       return await this._sampleLoadPromise;
-    } catch (err) {
+    } finally {
       this._sampleLoadPromise = null;
-      throw err;
     }
   }
 
@@ -498,9 +541,9 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
-    const dv = this.mix ? this.mix.drums : 1.0;
-    if (dv <= 0.01) return;
-    if (this.useRealDrums && this._playSample(ctx, dest, "kick", t, { gain: 0.56 * dv, lpHz: 4200 })) return;
+    if ((this.mix ? this.mix.drums : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "drums");
+    if (this.useRealDrums && this._playSample(ctx, out, "kick", t, { gain: 0.56 * scale, lpHz: 4200 })) return;
     // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -508,22 +551,22 @@ export class CrossMashAudioEngine {
     o.frequency.setValueAtTime(150, t);
     o.frequency.exponentialRampToValueAtTime(54, t + 0.09);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.62 * dv, t + 0.003);
+    g.gain.linearRampToValueAtTime(0.60 * scale, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     o.connect(g);
-    g.connect(dest);
+    g.connect(out);
     o.start(t);
     o.stop(t + 0.23);
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
-    const dv = this.mix ? this.mix.drums : 1.0;
-    if (dv <= 0.01) return;
+    if ((this.mix ? this.mix.drums : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "drums");
     if (isClap) {
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
-      if (this.sampleBuffers.clap && this._playSample(ctx, dest, "clap", t, { gain: 0.56 * dv, dur: 0.30 })) return;
+      if (this.sampleBuffers.clap && this._playSample(ctx, out, "clap", t, { gain: 0.54 * scale, dur: 0.30 })) return;
     }
-    if (!isClap && this.useRealDrums && this._playSample(ctx, dest, "snare", t, { gain: 0.46 * dv, dur: 0.24, hpHz: 140 })) return;
+    if (!isClap && this.useRealDrums && this._playSample(ctx, out, "snare", t, { gain: 0.46 * scale, dur: 0.24, hpHz: 140 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
     const bp = ctx.createBiquadFilter();
@@ -531,11 +574,11 @@ export class CrossMashAudioEngine {
     bp.frequency.value = isClap ? 1550 : 2100;
     bp.Q.value = isClap ? 1.8 : 0.9;
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime((isClap ? 0.56 : 0.48) * dv, t);
+    ng.gain.setValueAtTime((isClap ? 0.54 : 0.46) * scale, t);
     ng.gain.exponentialRampToValueAtTime(0.001, t + (isClap ? 0.15 : 0.17));
     n.connect(bp);
     bp.connect(ng);
-    ng.connect(dest);
+    ng.connect(out);
     n.start(t);
     n.stop(t + 0.19);
 
@@ -545,30 +588,30 @@ export class CrossMashAudioEngine {
       o.type = "triangle";
       o.frequency.setValueAtTime(215, t);
       o.frequency.exponentialRampToValueAtTime(105, t + 0.08);
-      og.gain.setValueAtTime(0.45 * dv, t);
+      og.gain.setValueAtTime(0.42 * scale, t);
       og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       o.connect(og);
-      og.connect(dest);
+      og.connect(out);
       o.start(t);
       o.stop(t + 0.12);
     }
   }
 
   trigHat(ctx, dest, t, open = false) {
-    const dv = this.mix ? this.mix.drums : 1.0;
-    if (dv <= 0.01) return;
-    if (this.useRealDrums && this._playSample(ctx, dest, "hihat", t, { gain: (open ? 0.24 : 0.17) * dv, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
+    if ((this.mix ? this.mix.drums : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "drums");
+    if (this.useRealDrums && this._playSample(ctx, out, "hihat", t, { gain: (open ? 0.24 : 0.17) * scale, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
     const hp = ctx.createBiquadFilter();
     hp.type = "highpass";
     hp.frequency.value = 8200;
     const g = ctx.createGain();
-    g.gain.setValueAtTime((open ? 0.22 : 0.17) * dv, t);
+    g.gain.setValueAtTime((open ? 0.22 : 0.17) * scale, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.13 : 0.045));
     n.connect(hp);
     hp.connect(g);
-    g.connect(dest);
+    g.connect(out);
     n.start(t);
     n.stop(t + (open ? 0.14 : 0.05));
   }
@@ -599,18 +642,18 @@ export class CrossMashAudioEngine {
   }
 
   trigBass(ctx, dest, t, midi, voice) {
-    const bv = this.mix ? this.mix.bass : 1.0;
-    if (bv <= 0.01) return;
+    if ((this.mix ? this.mix.bass : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "bass");
     if (this.useRealBand && (this.sampleBuffers.bass1 || this.sampleBuffers.bass2)) {
       const useLong = voice === "drill_808" || voice === "metal_doom" || voice === "strings" || voice === "piano";
-      const key = useLong && this.sampleBuffers.bass2 ? "bass2" : "bass1";
+      const key = useLong && this.sampleBuffers.bass2 ? "bass2" : (this.sampleBuffers.bass1 ? "bass1" : "bass2");
       const rootMidi = STUDIO_SAMPLE_META[key].rootMidi;
-      // Keep bass inside clean natural range (E1..E3) so pitch-shifting never aliases or buzzes
+      // Keep bass inside clean natural range (E1..E3) so pitch-shifting stays fat & musical
       let targetMidi = midi;
       while (targetMidi > 52) targetMidi -= 12;
       while (targetMidi < 28) targetMidi += 12;
       const rate = Math.pow(2, (targetMidi - rootMidi) / 12);
-      this._playSample(ctx, dest, key, t, { gain: 0.44 * bv, rate, dur: useLong ? 0.38 : 0.26, lpHz: 1400 });
+      this._playSample(ctx, out, key, t, { gain: 0.62 * scale, rate, dur: useLong ? 0.55 : 0.42, lpHz: 1800 });
       return;
     }
     const o = ctx.createOscillator();
@@ -638,9 +681,9 @@ export class CrossMashAudioEngine {
       f.frequency.setValueAtTime(voice === "disco" ? 720 : 480, t);
       f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
     }
-    const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.32 : 0.24);
+    const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.34 : 0.26);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime((isPsy ? 0.36 : (isSub808 ? 0.42 : 0.34)) * bv, t + 0.004);
+    g.gain.linearRampToValueAtTime((isPsy ? 0.40 : (isSub808 ? 0.48 : 0.40)) * scale, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(f);
     if (this.grit > 0.25 && !isPsy) {
@@ -651,29 +694,29 @@ export class CrossMashAudioEngine {
     } else {
       f.connect(g);
     }
-    g.connect(dest);
+    g.connect(out);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
 
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
-    const gv = this.mix ? this.mix.guitar : 1.0;
-    if (gv <= 0.01) return;
+    if ((this.mix ? this.mix.guitar : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "guitar");
     if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2 || this.sampleBuffers.acoustic)) {
       const isCleanAcoustic = voice === "country" || voice === "reggae" || voice === "banjo" || voice === "disco" || voice === "piano" || voice === "strings";
       const isTight = voice === "metal_thrash";
       const key = isCleanAcoustic && this.sampleBuffers.acoustic
         ? "acoustic"
-        : (isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2");
+        : (isTight && this.sampleBuffers.guitar1 ? "guitar1" : (this.sampleBuffers.guitar2 ? "guitar2" : (this.sampleBuffers.guitar1 ? "guitar1" : "acoustic")));
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
       // Single unstacked guitar sample with zero high-pass filtering — preserves full natural studio amp tone!
       let baseTarget = rootMidi + 12;
       while (baseTarget > 62) baseTarget -= 12;
       while (baseTarget < 48) baseTarget += 12;
-      const dur = isCleanAcoustic ? 0.55 : (isTight ? 0.16 : 0.42);
+      const dur = isCleanAcoustic ? 0.62 : (isTight ? 0.22 : 0.48);
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
-      this._playSample(ctx, dest, key, t, {
-        gain: (isCleanAcoustic ? 0.34 : 0.24) * gv,
+      this._playSample(ctx, out, key, t, {
+        gain: (isCleanAcoustic ? 0.38 : 0.30) * scale,
         rate,
         dur,
       });
@@ -687,9 +730,9 @@ export class CrossMashAudioEngine {
     const wave =
       isMetal || voice === "pub_rock" || voice === "synthpop" ? "sawtooth" : "triangle";
     const dur =
-      voice === "metal_thrash" ? 0.14 :
-      voice === "metal_doom" ? 0.44 :
-      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.30;
+      voice === "metal_thrash" ? 0.16 :
+      voice === "metal_doom" ? 0.48 :
+      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.20 : 0.34;
     const octaveShift = isMetal ? (voice === "metal_lead" ? 12 : 0) : 12;
 
     intervals.forEach((iv) => {
@@ -699,9 +742,9 @@ export class CrossMashAudioEngine {
       o.type = wave;
       o.frequency.setValueAtTime(midiToHz(rootMidi + octaveShift + iv), t);
       f.type = "lowpass";
-      f.frequency.setValueAtTime(isMetal ? 1850 : (voice === "pub_rock" || voice === "banjo" ? 1750 : 1500), t);
+      f.frequency.setValueAtTime(isMetal ? 2100 : (voice === "pub_rock" || voice === "banjo" ? 1950 : 1750), t);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime((isMetal ? 0.085 : 0.075) * gv, t + 0.006);
+      g.gain.linearRampToValueAtTime((isMetal ? 0.15 : 0.13) * scale, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
       if (isMetal || (voice === "pub_rock" && this.grit > 0.2)) {
@@ -712,7 +755,7 @@ export class CrossMashAudioEngine {
       } else {
         f.connect(g);
       }
-      g.connect(dest);
+      g.connect(out);
       o.start(t);
       o.stop(t + dur + 0.02);
     });
@@ -724,12 +767,9 @@ export class CrossMashAudioEngine {
     if (!this.samplesLoaded && typeof fetch === "function") {
       try { await this.loadStudioSamples(); } catch (_) {}
     }
-    const sv = this.mix ? this.mix.sfx : 1.0;
-    if (sv <= 0.01) return;
-    const g = ctx.createGain();
-    g.gain.value = sv;
-    g.connect(this.masterGain);
-    this.triggerSfxAt(ctx, g, type, ctx.currentTime + 0.01);
+    if ((this.mix ? this.mix.sfx : 1.0) <= 0.01) return;
+    const { out } = this._channelBus(ctx, this.masterGain, "sfx");
+    this.triggerSfxAt(ctx, out, type, ctx.currentTime + 0.01);
   }
 
   triggerSfxAt(ctx, dest, type, t) {
@@ -875,12 +915,16 @@ export class CrossMashAudioEngine {
   }
 
   trigAccent(ctx, dest, t) {
-    const sv = this.mix ? this.mix.sfx : 1.0;
-    if (sv <= 0.01) return;
-    const outG = ctx.createGain();
-    outG.gain.value = sv;
-    outG.connect(dest);
-    dest = outG;
+    if ((this.mix ? this.mix.sfx : 1.0) <= 0.01) return;
+    const { out, scale } = this._channelBus(ctx, dest, "sfx");
+    if (scale !== 1.0) {
+      const outG = ctx.createGain();
+      outG.gain.value = scale;
+      outG.connect(out);
+      dest = outG;
+    } else {
+      dest = out;
+    }
     if (this.accentSound === "cowbell" || !ACCENT_SOUNDS[this.accentSound]) {
       this.trigCowbell(ctx, dest, t, false);
       return;
@@ -943,9 +987,9 @@ export class CrossMashAudioEngine {
       const style = typeof stageInfo === "string" ? stageInfo : (resolvedStage ? resolvedStage.style : "full");
       const isLastBar = !!(resolvedStage && resolvedStage.isLastBarOfStage);
       const isStageStart = !!(resolvedStage && resolvedStage.isStageStart);
-      const dv = this.mix ? this.mix.drums : 1.0;
-      if (this.useRealDrums && dv > 0.01 && step === 0 && isStageStart && (style === "chorus_lift" || resolvedStage.stageId === "outro") && this.sampleBuffers.crash) {
-        this._playSample(ctx, dest, "crash", t, { gain: 0.42 * dv, dur: 1.4 });
+      if (this.useRealDrums && (this.mix ? this.mix.drums : 1.0) > 0.01 && step === 0 && isStageStart && (style === "chorus_lift" || resolvedStage.stageId === "outro") && this.sampleBuffers.crash) {
+        const { out, scale } = this._channelBus(ctx, dest, "drums");
+        this._playSample(ctx, out, "crash", t, { gain: 0.42 * scale, dur: 1.4 });
       }
       const isClapStage = style === "clap_along" || this.drumName.includes("Disco");
       const isOpenHat = (style === "chorus_lift" || this.drumName.includes("Disco")) && step % 4 === 2;
