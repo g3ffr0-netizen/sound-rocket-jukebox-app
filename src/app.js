@@ -25,9 +25,16 @@ const gritVal = document.getElementById("gritVal");
 const swingSlider = document.getElementById("swingSlider");
 const swingVal = document.getElementById("swingVal");
 const btnPlayBeat = document.getElementById("btnPlayBeat");
+const btnSeqPlay = document.getElementById("btnSeqPlay");
 const btnWildMash = document.getElementById("btnWildMash");
 const btnStudioKit = document.getElementById("btnStudioKit");
 const btnExportBeat = document.getElementById("btnExportBeat");
+const saveBeatName = document.getElementById("saveBeatName");
+const btnSaveBeat = document.getElementById("btnSaveBeat");
+const savedBeatSel = document.getElementById("savedBeatSel");
+const btnLoadBeat = document.getElementById("btnLoadBeat");
+const btnDeleteBeat = document.getElementById("btnDeleteBeat");
+const savedBeatCount = document.getElementById("savedBeatCount");
 const seqGrid = document.getElementById("seqGrid");
 const kCurr = document.getElementById("kCurr");
 const kNext = document.getElementById("kNext");
@@ -427,17 +434,149 @@ bpmSlider.addEventListener("input", () => { engine.bpm = Number(bpmSlider.value)
 gritSlider.addEventListener("input", () => { engine.grit = Number(gritSlider.value) / 100; gritVal.textContent = `${gritSlider.value}%`; });
 swingSlider.addEventListener("input", () => { engine.swing = Number(swingSlider.value) / 100; swingVal.textContent = `${swingSlider.value}%`; });
 
-btnPlayBeat.addEventListener("click", () => {
+function syncPlayButtons() {
+  [btnPlayBeat, btnSeqPlay].forEach((b) => {
+    if (!b) return;
+    b.textContent = engine.isPlaying ? "■ STOP BEAT" : "▶ PLAY BEAT";
+    b.classList.toggle("playing", engine.isPlaying);
+  });
+}
+
+function toggleBeatPlayback() {
   if (engine.isPlaying) {
     engine.stop();
-    btnPlayBeat.textContent = "▶ PLAY BEAT";
-    btnPlayBeat.classList.remove("playing");
   } else {
     engine.start();
-    btnPlayBeat.textContent = "■ STOP BEAT";
-    btnPlayBeat.classList.add("playing");
   }
-});
+  syncPlayButtons();
+}
+
+btnPlayBeat.addEventListener("click", toggleBeatPlayback);
+if (btnSeqPlay) btnSeqPlay.addEventListener("click", toggleBeatPlayback);
+
+// 💾 Saved Beats & Arrangements (100% offline localStorage)
+const SAVED_BEATS_KEY = "song_lab_saved_beats_v1";
+
+function readSavedBeats() {
+  try {
+    const raw = localStorage.getItem(SAVED_BEATS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeSavedBeats(list) {
+  try {
+    localStorage.setItem(SAVED_BEATS_KEY, JSON.stringify(list));
+  } catch (_) {}
+}
+
+function renderSavedBeatsList(selectName = null) {
+  if (!savedBeatSel) return;
+  const list = readSavedBeats();
+  savedBeatSel.innerHTML = "";
+  if (savedBeatCount) savedBeatCount.textContent = `${list.length} Saved`;
+  if (!list.length) {
+    const o = document.createElement("option");
+    o.value = "";
+    o.textContent = "— No saved beats yet —";
+    savedBeatSel.appendChild(o);
+    if (btnLoadBeat) btnLoadBeat.disabled = true;
+    if (btnDeleteBeat) btnDeleteBeat.disabled = true;
+    return;
+  }
+  if (btnLoadBeat) btnLoadBeat.disabled = false;
+  if (btnDeleteBeat) btnDeleteBeat.disabled = false;
+  list.forEach((b, idx) => {
+    const o = document.createElement("option");
+    o.value = String(idx);
+    const bars = getTotalArrangementBars(b.arrangementKey || "standard", b.stageBars || null);
+    o.textContent = `${b.name} (${b.bpm || 120} BPM · ${bars} Bars${b.useRealSamples ? " · 🎸" : ""})`;
+    if (selectName && b.name === selectName) o.selected = true;
+    savedBeatSel.appendChild(o);
+  });
+}
+
+async function applyStudioKitUi(enabled) {
+  if (!btnStudioKit) return;
+  if (enabled) {
+    btnStudioKit.textContent = "⏳ Loading Studio WAVs...";
+    await engine.loadStudioSamples();
+    engine.useRealSamples = true;
+    btnStudioKit.textContent = "🎸 REAL STUDIO KIT: ON!";
+    btnStudioKit.style.background = "linear-gradient(135deg,#059669,#10b981)";
+    btnStudioKit.style.color = "#052e16";
+  } else {
+    engine.useRealSamples = false;
+    btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
+    btnStudioKit.style.background = "rgba(16,185,129,0.18)";
+    btnStudioKit.style.color = "#a7f3d0";
+  }
+}
+
+async function loadSavedBeatByIndex(idx) {
+  const list = readSavedBeats();
+  const snap = list[idx];
+  if (!snap) return;
+  applyVibe("crossmash");
+  engine.importBeatSnapshot(snap);
+  drumSel.value = engine.drumName;
+  riffSel.value = engine.riffName;
+  keySel.value = engine.keyName;
+  dropSel.value = engine.dropMode;
+  arrangeSel.value = engine.arrangementKey;
+  accentSoundSel.value = engine.accentSound;
+  chordProgSel.value = engine.chordProgKey;
+  booth.activeSectionId = (ARRANGEMENT_PRESETS[engine.arrangementKey] || ARRANGEMENT_PRESETS.standard).stages[0].id;
+  syncSlidersFromEngine();
+  renderStageStrips(engine.getStageInfo(0));
+  renderChordStrip(0);
+  renderSequencer();
+  if (saveBeatName) saveBeatName.value = snap.name;
+  try {
+    await applyStudioKitUi(!!snap.useRealSamples);
+  } catch (_) {}
+  beatStatus.textContent = `📂 Loaded saved beat "${snap.name}" (${engine.bpm} BPM, all custom sections restored)!`;
+}
+
+if (btnSaveBeat) {
+  btnSaveBeat.addEventListener("click", () => {
+    const list = readSavedBeats();
+    const fallback = `My Beat ${list.length + 1}`;
+    const name = (saveBeatName && saveBeatName.value.trim()) || fallback;
+    const snap = engine.exportBeatSnapshot(name);
+    const existingIdx = list.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (existingIdx >= 0) list[existingIdx] = snap;
+    else list.unshift(snap);
+    writeSavedBeats(list);
+    if (saveBeatName) saveBeatName.value = name;
+    renderSavedBeatsList(name);
+    beatStatus.textContent = `💾 Saved "${name}" (all custom sections, bar lengths & chords saved on this device)!`;
+  });
+}
+
+if (btnLoadBeat) {
+  btnLoadBeat.addEventListener("click", () => {
+    if (!savedBeatSel || savedBeatSel.value === "") return;
+    loadSavedBeatByIndex(Number(savedBeatSel.value));
+  });
+}
+
+if (btnDeleteBeat) {
+  btnDeleteBeat.addEventListener("click", () => {
+    if (!savedBeatSel || savedBeatSel.value === "") return;
+    const idx = Number(savedBeatSel.value);
+    const list = readSavedBeats();
+    const removed = list.splice(idx, 1)[0];
+    writeSavedBeats(list);
+    renderSavedBeatsList();
+    if (removed) beatStatus.textContent = `🗑️ Deleted saved beat "${removed.name}".`;
+  });
+}
+
+renderSavedBeatsList();
 
 btnWildMash.addEventListener("click", () => {
   applyVibe("crossmash");
@@ -581,8 +720,7 @@ document.getElementById("btnWonderRock").addEventListener("click", () => {
 // Giant Step-2 Button: Jump straight from Beat Mash -> Vocal Booth (no download/upload needed!)
 document.getElementById("btnNextToBooth").addEventListener("click", () => {
   engine.stop();
-  btnPlayBeat.textContent = "▶ PLAY BEAT";
-  btnPlayBeat.classList.remove("playing");
+  syncPlayButtons();
   document.querySelectorAll(".nav-btn").forEach((x) => x.classList.toggle("active", x.dataset.tab === "tab-booth"));
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-booth"));
   refreshStageUi();

@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v27 · 🎬 Per-Section Editable Beat Stages · 🎸 Real Studio Kit</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v28 · 🎬 Per-Section Beats + Save Slots · 🎸 Real Studio Kit</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -143,8 +143,11 @@
       </div>
 
       <div class="seq-wrap">
-        <div class="arrange-head" style="margin-bottom:8px;flex-wrap:wrap;">
-          <div class="hint" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">16-Step Cross-Mash Sequencer <span id="seqSectionBadge" class="stage-counter">1. Intro</span> <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to edit the CURRENTLY SELECTED song section above (Intro, Verse, Chorus, Breakdown, or Outro)! Each section remembers its own beat.">?</button></div>
+        <div class="arrange-head" style="margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="btnSeqPlay" class="btn btn-play" style="min-height:36px;min-width:118px;padding:6px 12px;font-size:12px;" type="button">▶ PLAY BEAT</button>
+            <div class="hint" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">16-Step Sequencer <span id="seqSectionBadge" class="stage-counter">1. Intro</span> <button class="help-q" type="button" data-tip="16-Step Sequencer: Tap any square to edit the CURRENTLY SELECTED song section above (Intro, Verse, Chorus, Breakdown, or Outro)! Hit ▶ PLAY / ■ STOP right here without scrolling back up.">?</button></div>
+          </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button id="btnBasicStarter" class="btn" style="min-height:32px;padding:4px 10px;font-size:11px;background:rgba(16,185,129,0.2);border-color:#6ee7b7;color:#a7f3d0;" type="button">🐣 Load Basic Starter Beat</button>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#fde68a;">
@@ -155,6 +158,24 @@
         </div>
         <div id="seqGrid"></div>
         <div class="hint" style="margin-top:6px;font-size:11px;color:#a7f3d0;"><strong>🐣 Build-a-Beat Order:</strong> 1. Kick (thump) → 2. Snare (head-nod) → 3. Hi-Hat (speed) → 4. Hook (Cowbell / Kookabell) → 5. Bass (rumble) → 6. Riff (melody). Tap any square live!</div>
+
+        <div id="savedBeatsBar" class="sbox" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-color:rgba(52,211,153,0.45);">
+          <div class="arrange-head">
+            <strong style="font-size:12px;color:#6ee7b7;">💾 My Saved Beats &amp; Arrangements (Saved Offline on This Device)</strong>
+            <span id="savedBeatCount" class="stage-counter">0 Saved</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <input id="saveBeatName" type="text" placeholder="Name this beat (e.g. Heavy Riff 1, Pub Groove...)" style="flex:2;min-width:160px;padding:7px 10px;font-size:12px;" />
+            <button id="btnSaveBeat" class="btn btn-export" style="min-height:36px;padding:6px 12px;font-size:12px;" type="button">💾 Save Beat</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <select id="savedBeatSel" aria-label="Saved beats" style="flex:2;min-width:160px;padding:7px 10px;font-size:12px;">
+              <option value="">— No saved beats yet —</option>
+            </select>
+            <button id="btnLoadBeat" class="btn" style="min-height:36px;padding:6px 12px;font-size:12px;" type="button">📂 Load</button>
+            <button id="btnDeleteBeat" class="btn" style="min-height:36px;padding:6px 10px;font-size:12px;" type="button" title="Delete selected saved beat">🗑️</button>
+          </div>
+        </div>
       </div>
 
       <div class="karaoke">

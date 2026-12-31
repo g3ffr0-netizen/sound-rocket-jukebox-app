@@ -336,6 +336,84 @@ export class CrossMashAudioEngine {
     this.sectionGrids[stg.id] = buildStageGridFromStyle(this.grid, stg.style);
   }
 
+  exportBeatSnapshot(name = "My Beat") {
+    const cloneGrid = (g) => ({
+      kick: [...(g.kick || [])],
+      snare: [...(g.snare || [])],
+      hat: [...(g.hat || [])],
+      cowbell: [...(g.cowbell || [])],
+      bass: [...(g.bass || [])],
+      chord: [...(g.chord || [])],
+    });
+    const sectionGrids = {};
+    Object.entries(this.sectionGrids).forEach(([id, g]) => {
+      sectionGrids[id] = cloneGrid(g);
+    });
+    return {
+      version: 1,
+      name: String(name || "My Beat").trim() || "My Beat",
+      savedAt: new Date().toISOString(),
+      drumName: this.drumName,
+      riffName: this.riffName,
+      keyName: this.keyName,
+      bpm: this.bpm,
+      grit: this.grit,
+      swing: this.swing,
+      dropMode: this.dropMode,
+      accentSound: this.accentSound,
+      arrangementKey: this.arrangementKey,
+      chordProgKey: this.chordProgKey,
+      customChords: [...this.customChords],
+      useRealSamples: !!this.useRealSamples,
+      grid: cloneGrid(this.grid),
+      sectionGrids,
+      sectionStyles: { ...this.sectionStyles },
+      stageBars: { ...this.stageBars },
+    };
+  }
+
+  importBeatSnapshot(snap) {
+    if (!snap || typeof snap !== "object") return false;
+    if (snap.drumName && DRUM_ERAS[snap.drumName]) this.loadDrum(snap.drumName);
+    if (snap.riffName && RIFF_ERAS[snap.riffName]) this.loadRiff(snap.riffName);
+    if (snap.keyName && MUSICAL_KEYS[snap.keyName] !== undefined) this.keyName = snap.keyName;
+    if (Number.isFinite(Number(snap.bpm))) this.bpm = Math.max(70, Math.min(168, Number(snap.bpm)));
+    if (Number.isFinite(Number(snap.grit))) this.grit = Math.max(0, Math.min(1, Number(snap.grit)));
+    if (Number.isFinite(Number(snap.swing))) this.swing = Math.max(0, Math.min(0.35, Number(snap.swing)));
+    if (snap.dropMode) this.dropMode = snap.dropMode;
+    if (snap.accentSound && ACCENT_SOUNDS[snap.accentSound]) this.accentSound = snap.accentSound;
+    if (snap.arrangementKey && ARRANGEMENT_PRESETS[snap.arrangementKey]) {
+      this.setArrangement(snap.arrangementKey);
+    }
+    if (snap.chordProgKey && CHORD_PROGRESSIONS[snap.chordProgKey]) {
+      this.chordProgKey = snap.chordProgKey;
+    }
+    if (Array.isArray(snap.customChords) && snap.customChords.length === 4) {
+      this.customChords = [...snap.customChords];
+    }
+    if (snap.grid && typeof snap.grid === "object") {
+      ["kick", "snare", "hat", "cowbell", "bass", "chord"].forEach((k) => {
+        if (Array.isArray(snap.grid[k]) && snap.grid[k].length === 16) {
+          this.grid[k] = snap.grid[k].map((v) => (v ? 1 : 0));
+        }
+      });
+    }
+    this.sectionStyles = snap.sectionStyles && typeof snap.sectionStyles === "object" ? { ...snap.sectionStyles } : {};
+    this.stageBars = snap.stageBars && typeof snap.stageBars === "object" ? { ...snap.stageBars } : {};
+    this.rebuildSectionGrids();
+    if (snap.sectionGrids && typeof snap.sectionGrids === "object") {
+      Object.entries(snap.sectionGrids).forEach(([id, g]) => {
+        if (!g || typeof g !== "object") return;
+        const next = {};
+        ["kick", "snare", "hat", "cowbell", "bass", "chord"].forEach((k) => {
+          next[k] = Array.isArray(g[k]) && g[k].length === 16 ? g[k].map((v) => (v ? 1 : 0)) : new Array(16).fill(0);
+        });
+        this.sectionGrids[id] = next;
+      });
+    }
+    return true;
+  }
+
   getActiveChordBars() {
     if (this.chordProgKey === "custom") return this.customChords;
     const p = CHORD_PROGRESSIONS[this.chordProgKey];

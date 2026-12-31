@@ -93,9 +93,10 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v27") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav"));
-// Validate Song Arrangement sits right above the 16-Step Sequencer & per-section grids are independent
+assert.ok(swSrc.includes("song-lab-v28") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav"));
+// Validate Song Arrangement sits right above the 16-Step Sequencer, in-sequencer Play/Stop, & Save/Load Beat slots
 assert.ok(html.indexOf('id="arrangeSel"') > html.indexOf('id="chordBarStrip"') && html.indexOf('id="arrangeSel"') < html.indexOf('id="seqGrid"'), "Song Arrangement must sit right above the 16-Step Sequencer");
+assert.ok(html.includes('id="btnSeqPlay"') && html.includes('id="btnSaveBeat"') && html.includes('id="savedBeatSel"') && html.includes('id="btnLoadBeat"'), "Expected in-sequencer Play/Stop and Save/Load Beat controls");
 assert.ok(html.includes('id="secStyleSel"') && html.includes('id="secBarsSel"') && html.includes('id="btnCopySectionAll"') && html.includes('id="btnResetSection"'), "Expected per-section editor controls");
 const eng = new CrossMashAudioEngine();
 const introG = eng.getGridForStage("intro");
@@ -108,6 +109,13 @@ eng.setStageBars("intro", 4);
 assert.equal(getTotalArrangementBars("standard", eng.stageBars), 18, "Custom intro bar length (4 bars) should expand 16-bar song to 18 bars");
 const htGrid = buildStageGridFromStyle(eng.grid, "halftime");
 assert.equal(htGrid.kick[0], 1); assert.equal(htGrid.kick[10], 1); assert.equal(htGrid.snare[8], 1);
+// Validate full beat + arrangement snapshot export/import round-trip
+const snap = eng.exportBeatSnapshot("Test Riff 1");
+const eng2 = new CrossMashAudioEngine();
+assert.equal(eng2.importBeatSnapshot(snap), true);
+assert.equal(eng2.getGridForStage("intro").kick[0], 1);
+assert.equal(eng2.getGridForStage("chorus").kick[0], 0);
+assert.equal(getTotalArrangementBars("standard", eng2.stageBars), 18);
 for (const k of ["cowbell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
 assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="chordProgSel"') && html.includes('id="chordBarStrip"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v23 UX controls");
 // 7. Validate 4-Bar Chord Progression math (A Minor = MIDI 45 -> Am, F, G, Am!)
