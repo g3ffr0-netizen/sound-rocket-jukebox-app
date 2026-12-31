@@ -10,10 +10,10 @@ export const STUDIO_SAMPLE_META = {
   kick: { url: "assets/samples/kick.wav", rootMidi: null },
   snare: { url: "assets/samples/snare.wav", rootMidi: null },
   hihat: { url: "assets/samples/hihat.wav", rootMidi: null },
-  bass1: { url: "assets/samples/bass1.wav", rootMidi: 38 },    // D2 (72.7 Hz)
-  bass2: { url: "assets/samples/bass2.wav", rootMidi: 39 },    // D#2 (77.4 Hz)
-  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 52 }, // E3 (166.9 Hz, tight chug)
-  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, ring power guitar)
+  bass1: { url: "assets/samples/bass1.wav", rootMidi: 40 },    // E2 (punchy real bass)
+  bass2: { url: "assets/samples/bass2.wav", rootMidi: 40 },    // E2 (deep sustained real bass)
+  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 54 }, // F#3 (185 Hz gritty rock guitar)
+  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (220 Hz arena power chord)
   cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
   cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
   whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle

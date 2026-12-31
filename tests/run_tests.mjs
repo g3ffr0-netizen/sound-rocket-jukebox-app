@@ -93,7 +93,7 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v34") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav") && swSrc.includes("./assets/samples/whistle.wav") && swSrc.includes("./assets/samples/clap.wav") && swSrc.includes("./assets/samples/kooka.wav"));
+assert.ok(swSrc.includes("song-lab-v35") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav") && swSrc.includes("./assets/samples/whistle.wav") && swSrc.includes("./assets/samples/clap.wav") && swSrc.includes("./assets/samples/kooka.wav"));
 // Validate Song Arrangement sits right above the 16-Step Sequencer, in-sequencer Play/Stop, split Studio Drums/Band, & Save/Load Beat slots
 assert.ok(html.indexOf('id="arrangeSel"') > html.indexOf('id="chordBarStrip"') && html.indexOf('id="arrangeSel"') < html.indexOf('id="seqGrid"'), "Song Arrangement must sit right above the 16-Step Sequencer");
 assert.ok(html.includes('id="btnStudioKit"') && html.includes('id="btnStudioBand"') && html.includes('id="btnSeqPlay"') && html.includes('id="btnSaveBeat"') && html.includes('id="savedBeatSel"') && html.includes('id="btnLoadBeat"'), "Expected split Studio Drums/Band, Play/Stop, and Save/Load Beat controls");
