@@ -627,7 +627,7 @@ export class CrossMashAudioEngine {
       const dur = isTight ? 0.16 : 0.38;
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
       this._playSample(ctx, dest, key, t, {
-        gain: 0.38,
+        gain: 0.24,
         rate,
         dur,
       });
