@@ -28,6 +28,7 @@ const btnPlayBeat = document.getElementById("btnPlayBeat");
 const btnSeqPlay = document.getElementById("btnSeqPlay");
 const btnWildMash = document.getElementById("btnWildMash");
 const btnStudioKit = document.getElementById("btnStudioKit");
+const btnStudioBand = document.getElementById("btnStudioBand");
 const btnExportBeat = document.getElementById("btnExportBeat");
 const saveBeatName = document.getElementById("saveBeatName");
 const btnSaveBeat = document.getElementById("btnSaveBeat");
@@ -493,26 +494,30 @@ function renderSavedBeatsList(selectName = null) {
     const o = document.createElement("option");
     o.value = String(idx);
     const bars = getTotalArrangementBars(b.arrangementKey || "standard", b.stageBars || null);
-    o.textContent = `${b.name} (${b.bpm || 120} BPM · ${bars} Bars${b.useRealSamples ? " · 🎸" : ""})`;
+    const icons = `${b.useRealDrums || (b.useRealDrums === undefined && b.useRealSamples) ? " 🥁" : ""}${b.useRealBand || (b.useRealBand === undefined && b.useRealSamples) ? " 🎸" : ""}`;
+    o.textContent = `${b.name} (${b.bpm || 120} BPM · ${bars} Bars${icons})`;
     if (selectName && b.name === selectName) o.selected = true;
     savedBeatSel.appendChild(o);
   });
 }
 
-async function applyStudioKitUi(enabled) {
-  if (!btnStudioKit) return;
-  if (enabled) {
-    btnStudioKit.textContent = "⏳ Loading Studio WAVs...";
+async function applyStudioButtonsUi(drumsOn, bandOn) {
+  if (drumsOn || bandOn) {
+    if (drumsOn && btnStudioKit) btnStudioKit.textContent = "⏳ Loading Drums...";
+    if (bandOn && btnStudioBand) btnStudioBand.textContent = "⏳ Loading Bass & Guitar...";
     await engine.loadStudioSamples();
-    engine.useRealSamples = true;
-    btnStudioKit.textContent = "🎸 REAL STUDIO KIT: ON!";
-    btnStudioKit.style.background = "linear-gradient(135deg,#059669,#10b981)";
-    btnStudioKit.style.color = "#052e16";
-  } else {
-    engine.useRealSamples = false;
-    btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
-    btnStudioKit.style.background = "rgba(16,185,129,0.18)";
-    btnStudioKit.style.color = "#a7f3d0";
+  }
+  engine.useRealDrums = !!drumsOn;
+  engine.useRealBand = !!bandOn;
+  if (btnStudioKit) {
+    btnStudioKit.textContent = engine.useRealDrums ? "🥁 REAL STUDIO DRUMS: ON!" : "🥁 REAL STUDIO DRUMS: OFF";
+    btnStudioKit.style.background = engine.useRealDrums ? "linear-gradient(135deg,#059669,#10b981)" : "rgba(16,185,129,0.18)";
+    btnStudioKit.style.color = engine.useRealDrums ? "#052e16" : "#a7f3d0";
+  }
+  if (btnStudioBand) {
+    btnStudioBand.textContent = engine.useRealBand ? "🎸 REAL BASS & GUITAR: ON!" : "🎸 REAL BASS & GUITAR: OFF";
+    btnStudioBand.style.background = engine.useRealBand ? "linear-gradient(135deg,#f59e0b,#ea580c)" : "rgba(245,158,11,0.18)";
+    btnStudioBand.style.color = engine.useRealBand ? "#110d17" : "#fde68a";
   }
 }
 
@@ -535,8 +540,10 @@ async function loadSavedBeatByIndex(idx) {
   renderChordStrip(0);
   renderSequencer();
   if (saveBeatName) saveBeatName.value = snap.name;
+  const wantDrums = snap.useRealDrums !== undefined ? !!snap.useRealDrums : !!snap.useRealSamples;
+  const wantBand = snap.useRealBand !== undefined ? !!snap.useRealBand : !!snap.useRealSamples;
   try {
-    await applyStudioKitUi(!!snap.useRealSamples);
+    await applyStudioButtonsUi(wantDrums, wantBand);
   } catch (_) {}
   beatStatus.textContent = `📂 Loaded saved beat "${snap.name}" (${engine.bpm} BPM, all custom sections restored)!`;
 }
@@ -599,25 +606,30 @@ btnWildMash.addEventListener("click", () => {
 
 if (btnStudioKit) {
   btnStudioKit.addEventListener("click", async () => {
-    if (!engine.useRealSamples) {
-      btnStudioKit.textContent = "⏳ Loading Studio WAVs...";
-      try {
-        await engine.loadStudioSamples();
-        engine.useRealSamples = true;
-        btnStudioKit.textContent = "🎸 REAL STUDIO KIT: ON!";
-        btnStudioKit.style.background = "linear-gradient(135deg,#059669,#10b981)";
-        btnStudioKit.style.color = "#052e16";
-        beatStatus.textContent = "🎸 Real Studio Band Kit LIVE! Kick, Snare, Hi-Hat, Bass (D2/D#2) & Guitar (E3/A3) auto-tuned to every chord!";
-      } catch (err) {
-        btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
-        beatStatus.textContent = `Could not load studio WAVs: ${err.message}`;
-      }
-    } else {
-      engine.useRealSamples = false;
-      btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
-      btnStudioKit.style.background = "rgba(16,185,129,0.18)";
-      btnStudioKit.style.color = "#a7f3d0";
-      beatStatus.textContent = "Switched back to built-in studio synth engine.";
+    const next = !engine.useRealDrums;
+    try {
+      await applyStudioButtonsUi(next, engine.useRealBand);
+      beatStatus.textContent = next
+        ? "🥁 Real Studio Drums LIVE! Acoustic Kick, Snare & Hi-Hat active — mix with synth OR Real Bass & Guitar!"
+        : "Drums switched back to built-in synth kit.";
+    } catch (err) {
+      await applyStudioButtonsUi(false, engine.useRealBand);
+      beatStatus.textContent = `Could not load studio drum WAVs: ${err.message}`;
+    }
+  });
+}
+
+if (btnStudioBand) {
+  btnStudioBand.addEventListener("click", async () => {
+    const next = !engine.useRealBand;
+    try {
+      await applyStudioButtonsUi(engine.useRealDrums, next);
+      beatStatus.textContent = next
+        ? "🎸 Real Studio Bass & Guitar LIVE! Unstacked raw amp tone auto-tuned to every chord!"
+        : "Bass & Guitar switched back to built-in synth riffs.";
+    } catch (err) {
+      await applyStudioButtonsUi(engine.useRealDrums, false);
+      beatStatus.textContent = `Could not load studio bass/guitar WAVs: ${err.message}`;
     }
   });
 }

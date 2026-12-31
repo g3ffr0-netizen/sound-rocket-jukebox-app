@@ -137,7 +137,8 @@ export class CrossMashAudioEngine {
     this.customChords = ["0_m", "8_M", "10_M", "0_m"];
     this.selectedStageStartBar = 0;
     this.onStageChange = null;
-    this.useRealSamples = false;
+    this.useRealDrums = false;
+    this.useRealBand = false;
     this.sampleBuffers = {};
     this.samplesLoaded = false;
     this._sampleLoadPromise = null;
@@ -364,7 +365,9 @@ export class CrossMashAudioEngine {
       arrangementKey: this.arrangementKey,
       chordProgKey: this.chordProgKey,
       customChords: [...this.customChords],
-      useRealSamples: !!this.useRealSamples,
+      useRealDrums: !!this.useRealDrums,
+      useRealBand: !!this.useRealBand,
+      useRealSamples: !!(this.useRealDrums || this.useRealBand),
       grid: cloneGrid(this.grid),
       sectionGrids,
       sectionStyles: { ...this.sectionStyles },
@@ -471,7 +474,7 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
-    if (this.useRealSamples && this._playSample(ctx, dest, "kick", t, { gain: 0.56, lpHz: 4200 })) return;
+    if (this.useRealDrums && this._playSample(ctx, dest, "kick", t, { gain: 0.56, lpHz: 4200 })) return;
     // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -488,7 +491,7 @@ export class CrossMashAudioEngine {
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
-    if (!isClap && this.useRealSamples && this._playSample(ctx, dest, "snare", t, { gain: 0.46, dur: 0.24, hpHz: 140 })) return;
+    if (!isClap && this.useRealDrums && this._playSample(ctx, dest, "snare", t, { gain: 0.46, dur: 0.24, hpHz: 140 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
     const bp = ctx.createBiquadFilter();
@@ -520,7 +523,7 @@ export class CrossMashAudioEngine {
   }
 
   trigHat(ctx, dest, t, open = false) {
-    if (this.useRealSamples && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.24 : 0.17, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
+    if (this.useRealDrums && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.24 : 0.17, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
     const hp = ctx.createBiquadFilter();
@@ -557,7 +560,7 @@ export class CrossMashAudioEngine {
   }
 
   trigBass(ctx, dest, t, midi, voice) {
-    if (this.useRealSamples && (this.sampleBuffers.bass1 || this.sampleBuffers.bass2)) {
+    if (this.useRealBand && (this.sampleBuffers.bass1 || this.sampleBuffers.bass2)) {
       const useLong = voice === "drill_808" || voice === "metal_doom" || voice === "strings" || voice === "piano";
       const key = useLong && this.sampleBuffers.bass2 ? "bass2" : "bass1";
       const rootMidi = STUDIO_SAMPLE_META[key].rootMidi;
@@ -613,7 +616,7 @@ export class CrossMashAudioEngine {
   }
 
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
-    if (this.useRealSamples && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2)) {
+    if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2)) {
       const isTight = voice === "metal_thrash" || voice === "reggae" || voice === "banjo";
       const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2";
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
