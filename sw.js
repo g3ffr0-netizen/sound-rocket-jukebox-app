@@ -1,4 +1,4 @@
-const CACHE_NAME = "song-lab-v32";
+const CACHE_NAME = "song-lab-v33";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,8 @@ const ASSETS = [
   "./assets/samples/guitar2.wav",
   "./assets/samples/cowbell1.wav",
   "./assets/samples/cowbell2.wav",
+  "./assets/samples/whistle.wav",
+  "./assets/samples/clap.wav",
   "./src/styles.css",
   "./src/presets.js",
   "./src/arranger.js",

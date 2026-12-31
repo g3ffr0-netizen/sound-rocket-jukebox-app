@@ -14,8 +14,10 @@ export const STUDIO_SAMPLE_META = {
   bass2: { url: "assets/samples/bass2.wav", rootMidi: 39 },    // D#2 (77.4 Hz)
   guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 52 }, // E3 (166.9 Hz, tight chug)
   guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, ring power guitar)
-  cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High real cowbell (~1140 Hz)
-  cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Low real cowbell (~770 Hz)
+  cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
+  cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
+  whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real party whistle
+  clap: { url: "assets/samples/clap.wav", rootMidi: null },         // Real layered pub crowd clap
 };
 
 export const ACCENT_SOUNDS = {
@@ -495,6 +497,10 @@ export class CrossMashAudioEngine {
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
+    if (isClap) {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.clap && this._playSample(ctx, dest, "clap", t, { gain: 0.56, dur: 0.30 })) return;
+    }
     if (!isClap && this.useRealDrums && this._playSample(ctx, dest, "snare", t, { gain: 0.46, dur: 0.24, hpHz: 140 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
@@ -727,6 +733,8 @@ export class CrossMashAudioEngine {
       o.connect(lp); lp.connect(g); g.connect(dest);
       o.start(t); lfo.start(t); o.stop(t + 1.28); lfo.stop(t + 1.28);
     } else if (type === "whistle") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.whistle && this._playSample(ctx, dest, "whistle", t, { gain: 0.52 })) return;
       const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
       o.type = "sine";
       o.frequency.setValueAtTime(2650, t);
@@ -754,6 +762,8 @@ export class CrossMashAudioEngine {
         src.start(t + off); src.stop(t + off + 0.11);
       });
     } else if (type === "clap") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.clap && this._playSample(ctx, dest, "clap", t, { gain: 0.62, dur: 0.32 })) return;
       [0, 0.022, 0.048].forEach((off) => this.trigSnare(ctx, dest, t + off, true));
     } else if (type === "subdrop") {
       // Clean punchy metalcore breakdown sub-drop (tuned so phone speakers stay crisp)
