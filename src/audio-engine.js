@@ -19,14 +19,21 @@ export const STUDIO_SAMPLE_META = {
   whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle
   clap: { url: "assets/samples/clap.wav", rootMidi: null },         // Real layered pub crowd clap
   kooka: { url: "assets/samples/kooka.wav", rootMidi: null },       // Real Aussie Kookaburra laugh!
+  horn: { url: "assets/samples/horn.wav", rootMidi: null },         // Real club airhorn!
+  hellyeah: { url: "assets/samples/hellyeah.wav", rootMidi: null }, // Real "HELL YEAH!" rock shout!
+  ahh: { url: "assets/samples/ahh.wav", rootMidi: null },           // Real "AHHH!" vocal drop!
+  crash: { url: "assets/samples/crash.wav", rootMidi: null },       // Real studio crash cymbal!
+  acoustic: { url: "assets/samples/acoustic.wav", rootMidi: 57 },   // A3 clean acoustic guitar chord!
 };
 
 export const ACCENT_SOUNDS = {
   cowbell: { label: "🔔 Real Cowbell (Single)", rowLabel: "🔔 Cowbell" },
   jinglebell: { label: "🛎️ Jingle Cowbell (Real)", rowLabel: "🛎️ Jingle" },
   kookabell: { label: "🐦 Kookabell (Chorus Hook!)", rowLabel: "🐦 Kookabell" },
+  hellyeah: { label: "🤘 HELL YEAH! (Vocal Shout)", rowLabel: "🤘 Hell Yeah" },
+  ahh: { label: "🗣️ AHHH! (Vocal Drop)", rowLabel: "🗣️ Ahhh!" },
   laser: { label: "⚡ Laser Zap", rowLabel: "⚡ Laser" },
-  horn: { label: "📣 Club Airhorn", rowLabel: "📣 Airhorn" },
+  horn: { label: "📣 Club Airhorn (Real)", rowLabel: "📣 Airhorn" },
   siren: { label: "🚨 Dub Siren", rowLabel: "🚨 Siren" },
   whistle: { label: "📯 Party Whistle", rowLabel: "📯 Whistle" },
   scratch: { label: "💿 Vinyl Scratch", rowLabel: "💿 Scratch" },
@@ -632,18 +639,21 @@ export class CrossMashAudioEngine {
   }
 
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
-    if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2)) {
-      const isTight = voice === "metal_thrash" || voice === "reggae" || voice === "banjo";
-      const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2";
+    if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2 || this.sampleBuffers.acoustic)) {
+      const isCleanAcoustic = voice === "country" || voice === "reggae" || voice === "banjo" || voice === "disco" || voice === "piano" || voice === "strings";
+      const isTight = voice === "metal_thrash";
+      const key = isCleanAcoustic && this.sampleBuffers.acoustic
+        ? "acoustic"
+        : (isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2");
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
       // Single unstacked guitar sample with zero high-pass filtering — preserves full natural studio amp tone!
       let baseTarget = rootMidi + 12;
       while (baseTarget > 62) baseTarget -= 12;
       while (baseTarget < 48) baseTarget += 12;
-      const dur = isTight ? 0.16 : 0.38;
+      const dur = isCleanAcoustic ? 0.55 : (isTight ? 0.16 : 0.42);
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
       this._playSample(ctx, dest, key, t, {
-        gain: 0.24,
+        gain: isCleanAcoustic ? 0.34 : 0.24,
         rate,
         dur,
       });
@@ -705,6 +715,8 @@ export class CrossMashAudioEngine {
         this.trigCowbell(ctx, dest, t, true);
       }
     } else if (type === "horn") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.horn && this._playSample(ctx, dest, "horn", t, { gain: 0.62 })) return;
       [0, 0.14, 0.28].forEach((off, idx) => {
         const dur = idx === 2 ? 0.42 : 0.11;
         [392, 494, 587].forEach((f) => {
@@ -788,6 +800,12 @@ export class CrossMashAudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
       o.connect(lp); lp.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 0.36);
+    } else if (type === "hellyeah") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.hellyeah) this._playSample(ctx, dest, "hellyeah", t, { gain: 0.72 });
+    } else if (type === "ahh") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.ahh) this._playSample(ctx, dest, "ahh", t, { gain: 0.64 });
     } else if (type === "kookabell") {
       // 🐦 THE KOOKABELL: Real Aussie Kookaburra laugh fused with real Twin Cowbells!
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
@@ -888,6 +906,10 @@ export class CrossMashAudioEngine {
     if (this.dropMode === "none") {
       const style = typeof stageInfo === "string" ? stageInfo : (resolvedStage ? resolvedStage.style : "full");
       const isLastBar = !!(resolvedStage && resolvedStage.isLastBarOfStage);
+      const isStageStart = !!(resolvedStage && resolvedStage.isStageStart);
+      if (this.useRealDrums && step === 0 && isStageStart && (style === "chorus_lift" || resolvedStage.stageId === "outro") && this.sampleBuffers.crash) {
+        this._playSample(ctx, dest, "crash", t, { gain: 0.42, dur: 1.4 });
+      }
       const isClapStage = style === "clap_along" || this.drumName.includes("Disco");
       const isOpenHat = (style === "chorus_lift" || this.drumName.includes("Disco")) && step % 4 === 2;
       if (activeGrid.kick[step]) this.trigKick(ctx, dest, t);
