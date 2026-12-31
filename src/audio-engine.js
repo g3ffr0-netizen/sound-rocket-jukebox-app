@@ -16,8 +16,9 @@ export const STUDIO_SAMPLE_META = {
   guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, ring power guitar)
   cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
   cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
-  whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real party whistle
+  whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle
   clap: { url: "assets/samples/clap.wav", rootMidi: null },         // Real layered pub crowd clap
+  kooka: { url: "assets/samples/kooka.wav", rootMidi: null },       // Real Aussie Kookaburra laugh!
 };
 
 export const ACCENT_SOUNDS = {
@@ -788,7 +789,17 @@ export class CrossMashAudioEngine {
       o.connect(lp); lp.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 0.36);
     } else if (type === "kookabell") {
-      // 🐦 THE KOOKABELL: Aussie Kookaburra "koo-koo-ka-ka-HA-HA-HA!" laugh fused with a metallic cowbell!
+      // 🐦 THE KOOKABELL: Real Aussie Kookaburra laugh fused with real Twin Cowbells!
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.kooka) {
+        this._playSample(ctx, dest, "kooka", t, { gain: 0.68, dur: 2.15 });
+        this.trigCowbell(ctx, dest, t, false);
+        this.trigCowbell(ctx, dest, t + 0.36, false);
+        if (this.sampleBuffers.cowbell1) {
+          this._playSample(ctx, dest, "cowbell1", t + 0.72, { gain: 0.38, dur: 0.36 });
+        }
+        return;
+      }
       const notes = [
         [0.00, 620, 740, 0.09],
         [0.10, 680, 820, 0.09],
@@ -830,7 +841,13 @@ export class CrossMashAudioEngine {
       return;
     }
     if (this.accentSound === "kookabell") {
-      // Beat-tight rhythmic Kookabell hit (3-chirp laugh + cowbell chime, locks cleanly to 16-step groove & Chorus!)
+      // Beat-tight rhythmic Kookabell hit (real Kookaburra burst + real cowbell chime!)
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.kooka) {
+        this._playSample(ctx, dest, "kooka", t, { gain: 0.56, dur: 0.48 });
+        this.trigCowbell(ctx, dest, t, false);
+        return;
+      }
       const notes = [
         [0.00, 740, 980, 0.075],
         [0.08, 1080, 1340, 0.08],
