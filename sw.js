@@ -1,9 +1,16 @@
-const CACHE_NAME = "song-lab-v23";
+const CACHE_NAME = "song-lab-v24";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icon.svg",
+  "./assets/samples/kick.wav",
+  "./assets/samples/snare.wav",
+  "./assets/samples/hihat.wav",
+  "./assets/samples/bass1.wav",
+  "./assets/samples/bass2.wav",
+  "./assets/samples/guitar1.wav",
+  "./assets/samples/guitar2.wav",
   "./src/styles.css",
   "./src/presets.js",
   "./src/arranger.js",

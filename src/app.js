@@ -26,6 +26,7 @@ const swingSlider = document.getElementById("swingSlider");
 const swingVal = document.getElementById("swingVal");
 const btnPlayBeat = document.getElementById("btnPlayBeat");
 const btnWildMash = document.getElementById("btnWildMash");
+const btnStudioKit = document.getElementById("btnStudioKit");
 const btnExportBeat = document.getElementById("btnExportBeat");
 const seqGrid = document.getElementById("seqGrid");
 const kCurr = document.getElementById("kCurr");
@@ -384,6 +385,31 @@ btnWildMash.addEventListener("click", () => {
   renderSequencer();
   beatStatus.textContent = `⚡ WILD CROSS-MASH: ${pickD} × ${pickR}!`;
 });
+
+if (btnStudioKit) {
+  btnStudioKit.addEventListener("click", async () => {
+    if (!engine.useRealSamples) {
+      btnStudioKit.textContent = "⏳ Loading Studio WAVs...";
+      try {
+        await engine.loadStudioSamples();
+        engine.useRealSamples = true;
+        btnStudioKit.textContent = "🎸 REAL STUDIO KIT: ON!";
+        btnStudioKit.style.background = "linear-gradient(135deg,#059669,#10b981)";
+        btnStudioKit.style.color = "#052e16";
+        beatStatus.textContent = "🎸 Real Studio Band Kit LIVE! Kick, Snare, Hi-Hat, Bass (D2/D#2) & Guitar (E3/A3) auto-tuned to every chord!";
+      } catch (err) {
+        btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
+        beatStatus.textContent = `Could not load studio WAVs: ${err.message}`;
+      }
+    } else {
+      engine.useRealSamples = false;
+      btnStudioKit.textContent = "🎸 REAL STUDIO KIT: OFF";
+      btnStudioKit.style.background = "rgba(16,185,129,0.18)";
+      btnStudioKit.style.color = "#a7f3d0";
+      beatStatus.textContent = "Switched back to built-in studio synth engine.";
+    }
+  });
+}
 
 // 1-Tap Kookabell Nightclub Mix Preset
 document.getElementById("btnKookabellMix").addEventListener("click", () => {

@@ -6,6 +6,16 @@
 import { DRUM_ERAS, RIFF_ERAS, MUSICAL_KEYS } from "./presets.js";
 import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, resolveChordForBar } from "./arranger.js";
 
+export const STUDIO_SAMPLE_META = {
+  kick: { url: "assets/samples/kick.wav", rootMidi: null },
+  snare: { url: "assets/samples/snare.wav", rootMidi: null },
+  hihat: { url: "assets/samples/hihat.wav", rootMidi: null },
+  bass1: { url: "assets/samples/bass1.wav", rootMidi: 38 },    // D2 (72.7 Hz)
+  bass2: { url: "assets/samples/bass2.wav", rootMidi: 39 },    // D#2 (77.4 Hz)
+  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 52 }, // E3 (166.9 Hz, tight chug)
+  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, ring power guitar)
+};
+
 export const ACCENT_SOUNDS = {
   cowbell: { label: "🔔 Cowbell (Classic)", rowLabel: "🔔 Cowbell" },
   kookabell: { label: "🐦 Kookabell (Chorus Hook!)", rowLabel: "🐦 Kookabell" },
@@ -127,6 +137,10 @@ export class CrossMashAudioEngine {
     this.customChords = ["0_m", "8_M", "10_M", "0_m"];
     this.selectedStageStartBar = 0;
     this.onStageChange = null;
+    this.useRealSamples = false;
+    this.sampleBuffers = {};
+    this.samplesLoaded = false;
+    this._sampleLoadPromise = null;
 
     this.grid = {
       kick: [...DRUM_ERAS[this.drumName].kick],
@@ -184,6 +198,53 @@ export class CrossMashAudioEngine {
     return this.ctx;
   }
 
+  async loadStudioSamples() {
+    const ctx = this.ensureContext();
+    if (this.samplesLoaded) return true;
+    if (this._sampleLoadPromise) return this._sampleLoadPromise;
+    this._sampleLoadPromise = (async () => {
+      const entries = Object.entries(STUDIO_SAMPLE_META);
+      await Promise.all(
+        entries.map(async ([key, meta]) => {
+          const resp = await fetch(meta.url);
+          if (!resp.ok) throw new Error(`Failed to load ${meta.url}`);
+          const arr = await resp.arrayBuffer();
+          this.sampleBuffers[key] = await ctx.decodeAudioData(arr);
+        })
+      );
+      this.samplesLoaded = true;
+      return true;
+    })();
+    try {
+      return await this._sampleLoadPromise;
+    } catch (err) {
+      this._sampleLoadPromise = null;
+      throw err;
+    }
+  }
+
+  _playSample(ctx, dest, key, t, { gain = 0.72, rate = 1.0, dur = null } = {}) {
+    const buf = this.sampleBuffers[key];
+    if (!buf) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const clampedRate = Math.max(0.35, Math.min(2.8, rate));
+    src.playbackRate.setValueAtTime(clampedRate, t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.003);
+    const playDur = dur ? Math.min(dur, buf.duration / clampedRate) : buf.duration / clampedRate;
+    if (dur) {
+      g.gain.setValueAtTime(gain, t + Math.max(0.01, playDur - 0.025));
+      g.gain.exponentialRampToValueAtTime(0.001, t + playDur);
+    }
+    src.connect(g);
+    g.connect(dest);
+    src.start(t);
+    src.stop(t + playDur + 0.02);
+    return true;
+  }
+
   getStageInfo(bar = this.barCount) {
     return resolveStageAtBar(this.arrangementKey, bar);
   }
@@ -235,6 +296,7 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
+    if (this.useRealSamples && this._playSample(ctx, dest, "kick", t, { gain: 0.92 })) return;
     // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -251,6 +313,7 @@ export class CrossMashAudioEngine {
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
+    if (!isClap && this.useRealSamples && this._playSample(ctx, dest, "snare", t, { gain: 0.76, dur: 0.28 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
     const bp = ctx.createBiquadFilter();
@@ -282,6 +345,7 @@ export class CrossMashAudioEngine {
   }
 
   trigHat(ctx, dest, t, open = false) {
+    if (this.useRealSamples && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.42 : 0.30, dur: open ? 0.26 : 0.075 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
     const hp = ctx.createBiquadFilter();
@@ -318,6 +382,14 @@ export class CrossMashAudioEngine {
   }
 
   trigBass(ctx, dest, t, midi, voice) {
+    if (this.useRealSamples && (this.sampleBuffers.bass1 || this.sampleBuffers.bass2)) {
+      const useLong = voice === "drill_808" || voice === "metal_doom" || voice === "strings" || voice === "piano";
+      const key = useLong && this.sampleBuffers.bass2 ? "bass2" : "bass1";
+      const rootMidi = STUDIO_SAMPLE_META[key].rootMidi;
+      const rate = Math.pow(2, (midi - rootMidi) / 12);
+      this._playSample(ctx, dest, key, t, { gain: 0.72, rate, dur: useLong ? 0.42 : 0.28 });
+      return;
+    }
     const o = ctx.createOscillator();
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
@@ -362,6 +434,22 @@ export class CrossMashAudioEngine {
   }
 
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
+    if (this.useRealSamples && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2)) {
+      const isTight = voice === "metal_thrash" || voice === "reggae" || voice === "banjo";
+      const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2";
+      const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
+      const isMinor = qualityOverride ? qualityOverride === "m" : this.keyName.includes("Minor");
+      // Power chord (root + 5th) for rock/metal, triad for pop/country
+      const isPower = voice.startsWith("metal_") || voice === "pub_rock" || isTight;
+      const intervals = isPower ? [0, 7] : (isMinor ? [0, 3, 7] : [0, 4, 7]);
+      const baseTarget = rootMidi + 12; // guitar register (C3..B4)
+      const dur = isTight ? 0.14 : 0.38;
+      intervals.forEach((iv, idx) => {
+        const rate = Math.pow(2, (baseTarget + iv - sampleRoot) / 12);
+        this._playSample(ctx, dest, key, t + idx * 0.006, { gain: isPower ? 0.36 : 0.26, rate, dur });
+      });
+      return;
+    }
     const isMetal = voice.startsWith("metal_");
     const isMinor = qualityOverride ? qualityOverride === "m" : this.keyName.includes("Minor");
     const intervals =
