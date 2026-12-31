@@ -36,6 +36,14 @@ const savedBeatSel = document.getElementById("savedBeatSel");
 const btnLoadBeat = document.getElementById("btnLoadBeat");
 const btnDeleteBeat = document.getElementById("btnDeleteBeat");
 const savedBeatCount = document.getElementById("savedBeatCount");
+const mixDrums = document.getElementById("mixDrums");
+const mixBass = document.getElementById("mixBass");
+const mixGuitar = document.getElementById("mixGuitar");
+const mixSfx = document.getElementById("mixSfx");
+const mixDrumsVal = document.getElementById("mixDrumsVal");
+const mixBassVal = document.getElementById("mixBassVal");
+const mixGuitarVal = document.getElementById("mixGuitarVal");
+const mixSfxVal = document.getElementById("mixSfxVal");
 const seqGrid = document.getElementById("seqGrid");
 const kCurr = document.getElementById("kCurr");
 const kNext = document.getElementById("kNext");
@@ -170,6 +178,22 @@ function syncSlidersFromEngine() {
   gritVal.textContent = `${Math.round(engine.grit * 100)}%`;
   swingSlider.value = String(Math.round(engine.swing * 100));
   swingVal.textContent = `${Math.round(engine.swing * 100)}%`;
+  if (mixDrums && engine.mix) {
+    mixDrums.value = String(Math.round(engine.mix.drums * 100));
+    if (mixDrumsVal) mixDrumsVal.textContent = `${mixDrums.value}%`;
+  }
+  if (mixBass && engine.mix) {
+    mixBass.value = String(Math.round(engine.mix.bass * 100));
+    if (mixBassVal) mixBassVal.textContent = `${mixBass.value}%`;
+  }
+  if (mixGuitar && engine.mix) {
+    mixGuitar.value = String(Math.round(engine.mix.guitar * 100));
+    if (mixGuitarVal) mixGuitarVal.textContent = `${mixGuitar.value}%`;
+  }
+  if (mixSfx && engine.mix) {
+    mixSfx.value = String(Math.round(engine.mix.sfx * 100));
+    if (mixSfxVal) mixSfxVal.textContent = `${mixSfx.value}%`;
+  }
 }
 
 function applyVibe(vibe) {
@@ -434,6 +458,27 @@ dropSel.addEventListener("change", () => { engine.dropMode = dropSel.value; });
 bpmSlider.addEventListener("input", () => { engine.bpm = Number(bpmSlider.value); bpmVal.textContent = String(engine.bpm); });
 gritSlider.addEventListener("input", () => { engine.grit = Number(gritSlider.value) / 100; gritVal.textContent = `${gritSlider.value}%`; });
 swingSlider.addEventListener("input", () => { engine.swing = Number(swingSlider.value) / 100; swingVal.textContent = `${swingSlider.value}%`; });
+
+// Live Mini Mixer sliders (Drums, Bass, Guitar, SFX)
+[
+  [mixDrums, mixDrumsVal, "drums"],
+  [mixBass, mixBassVal, "bass"],
+  [mixGuitar, mixGuitarVal, "guitar"],
+  [mixSfx, mixSfxVal, "sfx"],
+].forEach(([sl, lbl, key]) => {
+  if (!sl) return;
+  sl.addEventListener("input", () => {
+    engine.mix[key] = Number(sl.value) / 100;
+    if (lbl) lbl.textContent = `${sl.value}%`;
+  });
+});
+
+// Pre-warm all 17 real studio WAV samples on the very first touch/click so even Tap #1 is instant!
+const prewarmOnce = () => {
+  engine.loadStudioSamples().catch(() => {});
+  window.removeEventListener("pointerdown", prewarmOnce);
+};
+window.addEventListener("pointerdown", prewarmOnce, { passive: true });
 
 function syncPlayButtons() {
   [btnPlayBeat, btnSeqPlay].forEach((b) => {

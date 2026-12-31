@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v36 · 🤘 Hell Yeah · 📣 Real Horn · 🥁 Crash · 🎸 Clean Acoustic + Power Chords</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v37 · 🎛️ Live Mini Mixer · 17 Real Studio WAVs · Instant First-Tap SFX</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -162,6 +162,18 @@
         </div>
         <div id="seqGrid"></div>
         <div class="hint" style="margin-top:6px;font-size:11px;color:#a7f3d0;"><strong>🐣 Build-a-Beat Order:</strong> 1. Kick (thump) → 2. Snare (head-nod) → 3. Hi-Hat (speed) → 4. Hook (Cowbell / Kookabell) → 5. Bass (rumble) → 6. Riff (melody). Tap any square live!</div>
+
+        <div id="miniMixerBar" class="sbox" style="margin-top:10px;border-color:rgba(251,191,36,0.4);">
+          <div class="arrange-head" style="margin-bottom:6px;">
+            <strong style="font-size:12px;color:#fde68a;">🎛️ Live Mini Mixer (Balance Drums, Bass, Guitar &amp; SFX)</strong>
+          </div>
+          <div class="grid-4">
+            <div><div class="smeta"><span>🥁 Drums</span><strong id="mixDrumsVal">100%</strong></div><input id="mixDrums" type="range" min="0" max="150" value="100" /></div>
+            <div><div class="smeta"><span>🎸 Bass</span><strong id="mixBassVal">100%</strong></div><input id="mixBass" type="range" min="0" max="150" value="100" /></div>
+            <div><div class="smeta"><span>⚡ Guitar</span><strong id="mixGuitarVal">100%</strong></div><input id="mixGuitar" type="range" min="0" max="150" value="100" /></div>
+            <div><div class="smeta"><span>🔥 SFX Pads</span><strong id="mixSfxVal">100%</strong></div><input id="mixSfx" type="range" min="0" max="150" value="100" /></div>
+          </div>
+        </div>
 
         <div id="savedBeatsBar" class="sbox" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;border-color:rgba(52,211,153,0.45);">
           <div class="arrange-head">

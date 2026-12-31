@@ -24,6 +24,7 @@ export const STUDIO_SAMPLE_META = {
   ahh: { url: "assets/samples/ahh.wav", rootMidi: null },           // Real "AHHH!" vocal drop!
   crash: { url: "assets/samples/crash.wav", rootMidi: null },       // Real studio crash cymbal!
   acoustic: { url: "assets/samples/acoustic.wav", rootMidi: 57 },   // A3 clean acoustic guitar chord!
+  siren: { url: "assets/samples/siren.wav", rootMidi: null },       // Real drill / dub alarm siren!
 };
 
 export const ACCENT_SOUNDS = {
@@ -153,6 +154,7 @@ export class CrossMashAudioEngine {
     this.useRealDrums = false;
     this.useRealBand = false;
     this._cowbellFlip = 0;
+    this.mix = { drums: 1.0, bass: 1.0, guitar: 1.0, sfx: 1.0 };
     this.sampleBuffers = {};
     this.samplesLoaded = false;
     this._sampleLoadPromise = null;
@@ -382,6 +384,7 @@ export class CrossMashAudioEngine {
       useRealDrums: !!this.useRealDrums,
       useRealBand: !!this.useRealBand,
       useRealSamples: !!(this.useRealDrums || this.useRealBand),
+      mix: { ...this.mix },
       grid: cloneGrid(this.grid),
       sectionGrids,
       sectionStyles: { ...this.sectionStyles },
@@ -407,6 +410,13 @@ export class CrossMashAudioEngine {
     }
     if (Array.isArray(snap.customChords) && snap.customChords.length === 4) {
       this.customChords = [...snap.customChords];
+    }
+    if (snap.mix && typeof snap.mix === "object") {
+      ["drums", "bass", "guitar", "sfx"].forEach((k) => {
+        if (Number.isFinite(Number(snap.mix[k]))) {
+          this.mix[k] = Math.max(0, Math.min(1.6, Number(snap.mix[k])));
+        }
+      });
     }
     if (snap.grid && typeof snap.grid === "object") {
       ["kick", "snare", "hat", "cowbell", "bass", "chord"].forEach((k) => {
@@ -488,7 +498,9 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
-    if (this.useRealDrums && this._playSample(ctx, dest, "kick", t, { gain: 0.56, lpHz: 4200 })) return;
+    const dv = this.mix ? this.mix.drums : 1.0;
+    if (dv <= 0.01) return;
+    if (this.useRealDrums && this._playSample(ctx, dest, "kick", t, { gain: 0.56 * dv, lpHz: 4200 })) return;
     // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -505,11 +517,13 @@ export class CrossMashAudioEngine {
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
+    const dv = this.mix ? this.mix.drums : 1.0;
+    if (dv <= 0.01) return;
     if (isClap) {
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
-      if (this.sampleBuffers.clap && this._playSample(ctx, dest, "clap", t, { gain: 0.56, dur: 0.30 })) return;
+      if (this.sampleBuffers.clap && this._playSample(ctx, dest, "clap", t, { gain: 0.56 * dv, dur: 0.30 })) return;
     }
-    if (!isClap && this.useRealDrums && this._playSample(ctx, dest, "snare", t, { gain: 0.46, dur: 0.24, hpHz: 140 })) return;
+    if (!isClap && this.useRealDrums && this._playSample(ctx, dest, "snare", t, { gain: 0.46 * dv, dur: 0.24, hpHz: 140 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
     const bp = ctx.createBiquadFilter();
@@ -541,7 +555,9 @@ export class CrossMashAudioEngine {
   }
 
   trigHat(ctx, dest, t, open = false) {
-    if (this.useRealDrums && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.24 : 0.17, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
+    const dv = this.mix ? this.mix.drums : 1.0;
+    if (dv <= 0.01) return;
+    if (this.useRealDrums && this._playSample(ctx, dest, "hihat", t, { gain: (open ? 0.24 : 0.17) * dv, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
     const hp = ctx.createBiquadFilter();
@@ -583,6 +599,8 @@ export class CrossMashAudioEngine {
   }
 
   trigBass(ctx, dest, t, midi, voice) {
+    const bv = this.mix ? this.mix.bass : 1.0;
+    if (bv <= 0.01) return;
     if (this.useRealBand && (this.sampleBuffers.bass1 || this.sampleBuffers.bass2)) {
       const useLong = voice === "drill_808" || voice === "metal_doom" || voice === "strings" || voice === "piano";
       const key = useLong && this.sampleBuffers.bass2 ? "bass2" : "bass1";
@@ -592,7 +610,7 @@ export class CrossMashAudioEngine {
       while (targetMidi > 52) targetMidi -= 12;
       while (targetMidi < 28) targetMidi += 12;
       const rate = Math.pow(2, (targetMidi - rootMidi) / 12);
-      this._playSample(ctx, dest, key, t, { gain: 0.44, rate, dur: useLong ? 0.38 : 0.26, lpHz: 1400 });
+      this._playSample(ctx, dest, key, t, { gain: 0.44 * bv, rate, dur: useLong ? 0.38 : 0.26, lpHz: 1400 });
       return;
     }
     const o = ctx.createOscillator();
@@ -639,6 +657,8 @@ export class CrossMashAudioEngine {
   }
 
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
+    const gv = this.mix ? this.mix.guitar : 1.0;
+    if (gv <= 0.01) return;
     if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2 || this.sampleBuffers.acoustic)) {
       const isCleanAcoustic = voice === "country" || voice === "reggae" || voice === "banjo" || voice === "disco" || voice === "piano" || voice === "strings";
       const isTight = voice === "metal_thrash";
@@ -653,7 +673,7 @@ export class CrossMashAudioEngine {
       const dur = isCleanAcoustic ? 0.55 : (isTight ? 0.16 : 0.42);
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
       this._playSample(ctx, dest, key, t, {
-        gain: isCleanAcoustic ? 0.34 : 0.24,
+        gain: (isCleanAcoustic ? 0.34 : 0.24) * gv,
         rate,
         dur,
       });
@@ -698,10 +718,18 @@ export class CrossMashAudioEngine {
     });
   }
 
-  // 6 Live Instant Mash SFX (Cowbell, Airhorn, Drill/Dub Siren, Party Whistle, Vinyl Scratch, Crowd Clap)
-  playSfx(type) {
+  // Live Instant Mash SFX (auto-loads real studio WAVs if needed so even the very first tap is real!)
+  async playSfx(type) {
     const ctx = this.ensureContext();
-    this.triggerSfxAt(ctx, this.masterGain, type, ctx.currentTime + 0.01);
+    if (!this.samplesLoaded && typeof fetch === "function") {
+      try { await this.loadStudioSamples(); } catch (_) {}
+    }
+    const sv = this.mix ? this.mix.sfx : 1.0;
+    if (sv <= 0.01) return;
+    const g = ctx.createGain();
+    g.gain.value = sv;
+    g.connect(this.masterGain);
+    this.triggerSfxAt(ctx, g, type, ctx.currentTime + 0.01);
   }
 
   triggerSfxAt(ctx, dest, type, t) {
@@ -731,6 +759,8 @@ export class CrossMashAudioEngine {
         });
       });
     } else if (type === "siren") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.siren && this._playSample(ctx, dest, "siren", t, { gain: 0.58 })) return;
       const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
       o.type = "sawtooth";
       o.frequency.setValueAtTime(680, t);
