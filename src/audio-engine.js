@@ -457,25 +457,16 @@ export class CrossMashAudioEngine {
       const isTight = voice === "metal_thrash" || voice === "reggae" || voice === "banjo";
       const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2";
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
-      const isMinor = qualityOverride ? qualityOverride === "m" : this.keyName.includes("Minor");
-      // Power chord (root + 5th) for rock/metal, clean triad for pop/country — gain scaled by voice count to prevent clipping!
-      const isPower = voice.startsWith("metal_") || voice === "pub_rock" || isTight;
-      const intervals = isPower ? [0, 7] : (isMinor ? [0, 3, 7] : [0, 4, 7]);
-      // Keep guitar centered near its recorded register (C3..A4) to prevent harsh pitch-shift distortion
+      // Single unstacked guitar sample with zero high-pass filtering — preserves full natural studio amp tone!
       let baseTarget = rootMidi + 12;
       while (baseTarget > 62) baseTarget -= 12;
       while (baseTarget < 48) baseTarget += 12;
-      const dur = isTight ? 0.14 : 0.34;
-      const perVoiceGain = (isPower ? 0.34 : 0.32) / intervals.length;
-      intervals.forEach((iv, idx) => {
-        const rate = Math.pow(2, (baseTarget + iv - sampleRoot) / 12);
-        this._playSample(ctx, dest, key, t + idx * 0.008, {
-          gain: perVoiceGain,
-          rate,
-          dur,
-          hpHz: 160,  // High-pass out low-end mud so kick + bass stay punchy!
-          lpHz: 4800,
-        });
+      const dur = isTight ? 0.16 : 0.38;
+      const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
+      this._playSample(ctx, dest, key, t, {
+        gain: 0.38,
+        rate,
+        dur,
       });
       return;
     }
