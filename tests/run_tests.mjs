@@ -93,7 +93,7 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v24") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav"));
+assert.ok(swSrc.includes("song-lab-v25") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav"));
 for (const k of ["cowbell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
 assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="chordProgSel"') && html.includes('id="chordBarStrip"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v23 UX controls");
 // 7. Validate 4-Bar Chord Progression math (A Minor = MIDI 45 -> Am, F, G, Am!)

@@ -223,22 +223,37 @@ export class CrossMashAudioEngine {
     }
   }
 
-  _playSample(ctx, dest, key, t, { gain = 0.72, rate = 1.0, dur = null } = {}) {
+  _playSample(ctx, dest, key, t, { gain = 0.45, rate = 1.0, dur = null, hpHz = 0, lpHz = 0 } = {}) {
     const buf = this.sampleBuffers[key];
     if (!buf) return false;
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    const clampedRate = Math.max(0.35, Math.min(2.8, rate));
+    const clampedRate = Math.max(0.45, Math.min(2.2, rate));
     src.playbackRate.setValueAtTime(clampedRate, t);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(gain, t + 0.003);
+    g.gain.linearRampToValueAtTime(gain, t + 0.004);
     const playDur = dur ? Math.min(dur, buf.duration / clampedRate) : buf.duration / clampedRate;
     if (dur) {
-      g.gain.setValueAtTime(gain, t + Math.max(0.01, playDur - 0.025));
+      g.gain.setValueAtTime(gain, t + Math.max(0.012, playDur - 0.03));
       g.gain.exponentialRampToValueAtTime(0.001, t + playDur);
     }
-    src.connect(g);
+    let node = src;
+    if (hpHz > 0) {
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = hpHz;
+      node.connect(hp);
+      node = hp;
+    }
+    if (lpHz > 0) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = lpHz;
+      node.connect(lp);
+      node = lp;
+    }
+    node.connect(g);
     g.connect(dest);
     src.start(t);
     src.stop(t + playDur + 0.02);
@@ -296,7 +311,7 @@ export class CrossMashAudioEngine {
   }
 
   trigKick(ctx, dest, t) {
-    if (this.useRealSamples && this._playSample(ctx, dest, "kick", t, { gain: 0.92 })) return;
+    if (this.useRealSamples && this._playSample(ctx, dest, "kick", t, { gain: 0.56, lpHz: 4200 })) return;
     // Smooth 3ms attack ramp prevents any digital click/crackle on fast double-kicks!
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -313,7 +328,7 @@ export class CrossMashAudioEngine {
   }
 
   trigSnare(ctx, dest, t, isClap = false) {
-    if (!isClap && this.useRealSamples && this._playSample(ctx, dest, "snare", t, { gain: 0.76, dur: 0.28 })) return;
+    if (!isClap && this.useRealSamples && this._playSample(ctx, dest, "snare", t, { gain: 0.46, dur: 0.24, hpHz: 140 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, 0.2);
     const bp = ctx.createBiquadFilter();
@@ -345,7 +360,7 @@ export class CrossMashAudioEngine {
   }
 
   trigHat(ctx, dest, t, open = false) {
-    if (this.useRealSamples && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.42 : 0.30, dur: open ? 0.26 : 0.075 })) return;
+    if (this.useRealSamples && this._playSample(ctx, dest, "hihat", t, { gain: open ? 0.24 : 0.17, dur: open ? 0.24 : 0.07, hpHz: 1800 })) return;
     const n = ctx.createBufferSource();
     n.buffer = makeNoiseBuffer(ctx, open ? 0.15 : 0.05);
     const hp = ctx.createBiquadFilter();
@@ -386,8 +401,12 @@ export class CrossMashAudioEngine {
       const useLong = voice === "drill_808" || voice === "metal_doom" || voice === "strings" || voice === "piano";
       const key = useLong && this.sampleBuffers.bass2 ? "bass2" : "bass1";
       const rootMidi = STUDIO_SAMPLE_META[key].rootMidi;
-      const rate = Math.pow(2, (midi - rootMidi) / 12);
-      this._playSample(ctx, dest, key, t, { gain: 0.72, rate, dur: useLong ? 0.42 : 0.28 });
+      // Keep bass inside clean natural range (E1..E3) so pitch-shifting never aliases or buzzes
+      let targetMidi = midi;
+      while (targetMidi > 52) targetMidi -= 12;
+      while (targetMidi < 28) targetMidi += 12;
+      const rate = Math.pow(2, (targetMidi - rootMidi) / 12);
+      this._playSample(ctx, dest, key, t, { gain: 0.44, rate, dur: useLong ? 0.38 : 0.26, lpHz: 1400 });
       return;
     }
     const o = ctx.createOscillator();
@@ -439,14 +458,24 @@ export class CrossMashAudioEngine {
       const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : "guitar2";
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
       const isMinor = qualityOverride ? qualityOverride === "m" : this.keyName.includes("Minor");
-      // Power chord (root + 5th) for rock/metal, triad for pop/country
+      // Power chord (root + 5th) for rock/metal, clean triad for pop/country — gain scaled by voice count to prevent clipping!
       const isPower = voice.startsWith("metal_") || voice === "pub_rock" || isTight;
       const intervals = isPower ? [0, 7] : (isMinor ? [0, 3, 7] : [0, 4, 7]);
-      const baseTarget = rootMidi + 12; // guitar register (C3..B4)
-      const dur = isTight ? 0.14 : 0.38;
+      // Keep guitar centered near its recorded register (C3..A4) to prevent harsh pitch-shift distortion
+      let baseTarget = rootMidi + 12;
+      while (baseTarget > 62) baseTarget -= 12;
+      while (baseTarget < 48) baseTarget += 12;
+      const dur = isTight ? 0.14 : 0.34;
+      const perVoiceGain = (isPower ? 0.34 : 0.32) / intervals.length;
       intervals.forEach((iv, idx) => {
         const rate = Math.pow(2, (baseTarget + iv - sampleRoot) / 12);
-        this._playSample(ctx, dest, key, t + idx * 0.006, { gain: isPower ? 0.36 : 0.26, rate, dur });
+        this._playSample(ctx, dest, key, t + idx * 0.008, {
+          gain: perVoiceGain,
+          rate,
+          dur,
+          hpHz: 160,  // High-pass out low-end mud so kick + bass stay punchy!
+          lpHz: 4800,
+        });
       });
       return;
     }
