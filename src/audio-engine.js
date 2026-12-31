@@ -10,10 +10,10 @@ export const STUDIO_SAMPLE_META = {
   kick: { url: "assets/samples/kick.wav", rootMidi: null },
   snare: { url: "assets/samples/snare.wav", rootMidi: null },
   hihat: { url: "assets/samples/hihat.wav", rootMidi: null },
-  bass1: { url: "assets/samples/bass1.wav", rootMidi: 40 },    // E2 (punchy real bass)
-  bass2: { url: "assets/samples/bass2.wav", rootMidi: 40 },    // E2 (deep sustained real bass)
-  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 54 }, // F#3 (185 Hz gritty rock guitar)
-  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (220 Hz arena power chord)
+  bass1: { url: "assets/samples/bass1.wav", rootMidi: 38 },    // D2 (72.7 Hz, clean studio bass)
+  bass2: { url: "assets/samples/bass2.wav", rootMidi: 39 },    // D#2 (77.4 Hz, sustained studio bass)
+  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 52 }, // E3 (166.9 Hz, tight studio chug)
+  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, clean studio rock guitar)
   cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
   cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
   whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle
@@ -653,7 +653,7 @@ export class CrossMashAudioEngine {
       while (targetMidi > 52) targetMidi -= 12;
       while (targetMidi < 28) targetMidi += 12;
       const rate = Math.pow(2, (targetMidi - rootMidi) / 12);
-      this._playSample(ctx, out, key, t, { gain: 0.62 * scale, rate, dur: useLong ? 0.55 : 0.42, lpHz: 1800 });
+      this._playSample(ctx, out, key, t, { gain: 0.52 * scale, rate, dur: useLong ? 0.48 : 0.34, lpHz: 1600 });
       return;
     }
     const o = ctx.createOscillator();
@@ -702,21 +702,18 @@ export class CrossMashAudioEngine {
   trigChord(ctx, dest, t, rootMidi, voice, qualityOverride = null) {
     if ((this.mix ? this.mix.guitar : 1.0) <= 0.01) return;
     const { out, scale } = this._channelBus(ctx, dest, "guitar");
-    if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2 || this.sampleBuffers.acoustic)) {
-      const isCleanAcoustic = voice === "country" || voice === "reggae" || voice === "banjo" || voice === "disco" || voice === "piano" || voice === "strings";
-      const isTight = voice === "metal_thrash";
-      const key = isCleanAcoustic && this.sampleBuffers.acoustic
-        ? "acoustic"
-        : (isTight && this.sampleBuffers.guitar1 ? "guitar1" : (this.sampleBuffers.guitar2 ? "guitar2" : (this.sampleBuffers.guitar1 ? "guitar1" : "acoustic")));
+    if (this.useRealBand && (this.sampleBuffers.guitar1 || this.sampleBuffers.guitar2)) {
+      const isTight = voice === "metal_thrash" || voice === "reggae" || voice === "banjo";
+      const key = isTight && this.sampleBuffers.guitar1 ? "guitar1" : (this.sampleBuffers.guitar2 ? "guitar2" : "guitar1");
       const sampleRoot = STUDIO_SAMPLE_META[key].rootMidi;
-      // Single unstacked guitar sample with zero high-pass filtering — preserves full natural studio amp tone!
+      // Single unstacked studio guitar note with zero high-pass filtering — tight, in-tune in every Major & Minor key!
       let baseTarget = rootMidi + 12;
       while (baseTarget > 62) baseTarget -= 12;
       while (baseTarget < 48) baseTarget += 12;
-      const dur = isCleanAcoustic ? 0.62 : (isTight ? 0.22 : 0.48);
+      const dur = isTight ? 0.16 : 0.42;
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
       this._playSample(ctx, out, key, t, {
-        gain: (isCleanAcoustic ? 0.38 : 0.30) * scale,
+        gain: 0.28 * scale,
         rate,
         dur,
       });
