@@ -508,7 +508,7 @@ export class CrossMashAudioEngine {
     o.frequency.setValueAtTime(150, t);
     o.frequency.exponentialRampToValueAtTime(54, t + 0.09);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.62, t + 0.003);
+    g.gain.linearRampToValueAtTime(0.62 * dv, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     o.connect(g);
     g.connect(dest);
@@ -531,7 +531,7 @@ export class CrossMashAudioEngine {
     bp.frequency.value = isClap ? 1550 : 2100;
     bp.Q.value = isClap ? 1.8 : 0.9;
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(isClap ? 0.56 : 0.48, t);
+    ng.gain.setValueAtTime((isClap ? 0.56 : 0.48) * dv, t);
     ng.gain.exponentialRampToValueAtTime(0.001, t + (isClap ? 0.15 : 0.17));
     n.connect(bp);
     bp.connect(ng);
@@ -545,7 +545,7 @@ export class CrossMashAudioEngine {
       o.type = "triangle";
       o.frequency.setValueAtTime(215, t);
       o.frequency.exponentialRampToValueAtTime(105, t + 0.08);
-      og.gain.setValueAtTime(0.45, t);
+      og.gain.setValueAtTime(0.45 * dv, t);
       og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       o.connect(og);
       og.connect(dest);
@@ -564,7 +564,7 @@ export class CrossMashAudioEngine {
     hp.type = "highpass";
     hp.frequency.value = 8200;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(open ? 0.22 : 0.17, t);
+    g.gain.setValueAtTime((open ? 0.22 : 0.17) * dv, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + (open ? 0.13 : 0.045));
     n.connect(hp);
     hp.connect(g);
@@ -640,7 +640,7 @@ export class CrossMashAudioEngine {
     }
     const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.32 : 0.24);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(isPsy ? 0.36 : (isSub808 ? 0.42 : 0.34), t + 0.004);
+    g.gain.linearRampToValueAtTime((isPsy ? 0.36 : (isSub808 ? 0.42 : 0.34)) * bv, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(f);
     if (this.grit > 0.25 && !isPsy) {
@@ -701,7 +701,7 @@ export class CrossMashAudioEngine {
       f.type = "lowpass";
       f.frequency.setValueAtTime(isMetal ? 1850 : (voice === "pub_rock" || voice === "banjo" ? 1750 : 1500), t);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(isMetal ? 0.085 : 0.075, t + 0.006);
+      g.gain.linearRampToValueAtTime((isMetal ? 0.085 : 0.075) * gv, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
       if (isMetal || (voice === "pub_rock" && this.grit > 0.2)) {
@@ -875,6 +875,12 @@ export class CrossMashAudioEngine {
   }
 
   trigAccent(ctx, dest, t) {
+    const sv = this.mix ? this.mix.sfx : 1.0;
+    if (sv <= 0.01) return;
+    const outG = ctx.createGain();
+    outG.gain.value = sv;
+    outG.connect(dest);
+    dest = outG;
     if (this.accentSound === "cowbell" || !ACCENT_SOUNDS[this.accentSound]) {
       this.trigCowbell(ctx, dest, t, false);
       return;
@@ -937,8 +943,9 @@ export class CrossMashAudioEngine {
       const style = typeof stageInfo === "string" ? stageInfo : (resolvedStage ? resolvedStage.style : "full");
       const isLastBar = !!(resolvedStage && resolvedStage.isLastBarOfStage);
       const isStageStart = !!(resolvedStage && resolvedStage.isStageStart);
-      if (this.useRealDrums && step === 0 && isStageStart && (style === "chorus_lift" || resolvedStage.stageId === "outro") && this.sampleBuffers.crash) {
-        this._playSample(ctx, dest, "crash", t, { gain: 0.42, dur: 1.4 });
+      const dv = this.mix ? this.mix.drums : 1.0;
+      if (this.useRealDrums && dv > 0.01 && step === 0 && isStageStart && (style === "chorus_lift" || resolvedStage.stageId === "outro") && this.sampleBuffers.crash) {
+        this._playSample(ctx, dest, "crash", t, { gain: 0.42 * dv, dur: 1.4 });
       }
       const isClapStage = style === "clap_along" || this.drumName.includes("Disco");
       const isOpenHat = (style === "chorus_lift" || this.drumName.includes("Disco")) && step % 4 === 2;
