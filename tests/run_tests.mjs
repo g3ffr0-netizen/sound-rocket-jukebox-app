@@ -93,7 +93,7 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v31") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav"));
+assert.ok(swSrc.includes("song-lab-v32") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav"));
 // Validate Song Arrangement sits right above the 16-Step Sequencer, in-sequencer Play/Stop, split Studio Drums/Band, & Save/Load Beat slots
 assert.ok(html.indexOf('id="arrangeSel"') > html.indexOf('id="chordBarStrip"') && html.indexOf('id="arrangeSel"') < html.indexOf('id="seqGrid"'), "Song Arrangement must sit right above the 16-Step Sequencer");
 assert.ok(html.includes('id="btnStudioKit"') && html.includes('id="btnStudioBand"') && html.includes('id="btnSeqPlay"') && html.includes('id="btnSaveBeat"') && html.includes('id="savedBeatSel"') && html.includes('id="btnLoadBeat"'), "Expected split Studio Drums/Band, Play/Stop, and Save/Load Beat controls");
@@ -116,7 +116,7 @@ assert.equal(eng2.importBeatSnapshot(snap), true);
 assert.equal(eng2.getGridForStage("intro").kick[0], 1);
 assert.equal(eng2.getGridForStage("chorus").kick[0], 0);
 assert.equal(getTotalArrangementBars("standard", eng2.stageBars), 18);
-for (const k of ["real_cowbell", "cowbell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
+for (const k of ["cowbell", "jinglebell", "kookabell", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
 assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="chordProgSel"') && html.includes('id="chordBarStrip"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v23 UX controls");
 // 7. Validate 4-Bar Chord Progression math (A Minor = MIDI 45 -> Am, F, G, Am!)
 assert.equal(formatChordToken("0_m", 45), "Am");

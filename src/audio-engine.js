@@ -19,8 +19,8 @@ export const STUDIO_SAMPLE_META = {
 };
 
 export const ACCENT_SOUNDS = {
-  real_cowbell: { label: "🔔 Real Twin Cowbells (Low/High)", rowLabel: "🔔 Real Bells" },
-  cowbell: { label: "🔔 Cowbell (Classic)", rowLabel: "🔔 Cowbell" },
+  cowbell: { label: "🔔 Real Cowbell (Single)", rowLabel: "🔔 Cowbell" },
+  jinglebell: { label: "🛎️ Jingle Cowbell (Real)", rowLabel: "🛎️ Jingle" },
   kookabell: { label: "🐦 Kookabell (Chorus Hook!)", rowLabel: "🐦 Kookabell" },
   laser: { label: "⚡ Laser Zap", rowLabel: "⚡ Laser" },
   horn: { label: "📣 Club Airhorn", rowLabel: "📣 Airhorn" },
@@ -543,11 +543,10 @@ export class CrossMashAudioEngine {
     n.stop(t + (open ? 0.14 : 0.05));
   }
 
-  trigCowbell(ctx, dest, t, boost = false, forceReal = false) {
-    if ((forceReal || this.useRealDrums) && (this.sampleBuffers.cowbell1 || this.sampleBuffers.cowbell2)) {
-      const useLow = (this._cowbellFlip++ % 2) === 0;
-      const key = useLow && this.sampleBuffers.cowbell2 ? "cowbell2" : (this.sampleBuffers.cowbell1 ? "cowbell1" : "cowbell2");
-      this._playSample(ctx, dest, key, t, { gain: boost ? 0.56 : 0.36, dur: 0.36 });
+  trigCowbell(ctx, dest, t, boost = false) {
+    if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+    if (this.sampleBuffers.cowbell2) {
+      this._playSample(ctx, dest, "cowbell2", t, { gain: boost ? 0.58 : 0.38, dur: 0.38 });
       return;
     }
     const bp = ctx.createBiquadFilter();
@@ -690,8 +689,14 @@ export class CrossMashAudioEngine {
 
   triggerSfxAt(ctx, dest, type, t) {
     if (type === "cowbell") {
+      this.trigCowbell(ctx, dest, t, true);
+    } else if (type === "jinglebell") {
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
-      this.trigCowbell(ctx, dest, t, true, true);
+      if (this.sampleBuffers.cowbell1) {
+        this._playSample(ctx, dest, "cowbell1", t, { gain: 0.56, dur: 0.45 });
+      } else {
+        this.trigCowbell(ctx, dest, t, true);
+      }
     } else if (type === "horn") {
       [0, 0.14, 0.28].forEach((off, idx) => {
         const dur = idx === 2 ? 0.42 : 0.11;
@@ -801,12 +806,16 @@ export class CrossMashAudioEngine {
   }
 
   trigAccent(ctx, dest, t) {
-    if (this.accentSound === "real_cowbell") {
-      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
-      this.trigCowbell(ctx, dest, t, false, true);
+    if (this.accentSound === "cowbell" || !ACCENT_SOUNDS[this.accentSound]) {
+      this.trigCowbell(ctx, dest, t, false);
       return;
     }
-    if (this.accentSound === "cowbell" || !ACCENT_SOUNDS[this.accentSound]) {
+    if (this.accentSound === "jinglebell") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.cowbell1) {
+        this._playSample(ctx, dest, "cowbell1", t, { gain: 0.40, dur: 0.45 });
+        return;
+      }
       this.trigCowbell(ctx, dest, t, false);
       return;
     }
