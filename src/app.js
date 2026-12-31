@@ -20,10 +20,11 @@ const keySel = document.getElementById("keySel");
 const dropSel = document.getElementById("dropSel");
 const bpmSlider = document.getElementById("bpmSlider");
 const bpmVal = document.getElementById("bpmVal");
-const gritSlider = document.getElementById("gritSlider");
-const gritVal = document.getElementById("gritVal");
-const swingSlider = document.getElementById("swingSlider");
-const swingVal = document.getElementById("swingVal");
+const btnAutoShuffle = document.getElementById("btnAutoShuffle");
+const btnShuffleNext = document.getElementById("btnShuffleNext");
+const shuffleGenreSel = document.getElementById("shuffleGenreSel");
+const shuffleBarsSel = document.getElementById("shuffleBarsSel");
+const shuffleStatus = document.getElementById("shuffleStatus");
 const btnPlayBeat = document.getElementById("btnPlayBeat");
 const btnSeqPlay = document.getElementById("btnSeqPlay");
 const btnWildMash = document.getElementById("btnWildMash");
@@ -174,10 +175,6 @@ function renderSequencer() {
 function syncSlidersFromEngine() {
   bpmSlider.value = String(engine.bpm);
   bpmVal.textContent = String(engine.bpm);
-  gritSlider.value = String(Math.round(engine.grit * 100));
-  gritVal.textContent = `${Math.round(engine.grit * 100)}%`;
-  swingSlider.value = String(Math.round(engine.swing * 100));
-  swingVal.textContent = `${Math.round(engine.swing * 100)}%`;
   if (mixDrums && engine.mix) {
     mixDrums.value = String(Math.round(engine.mix.drums * 100));
     if (mixDrumsVal) mixDrumsVal.textContent = `${mixDrums.value}%`;
@@ -404,8 +401,66 @@ chordProgSel.addEventListener("change", () => {
   beatStatus.textContent = `🎸 Chord Progression: ${p.label}`;
 });
 
-// Step visual callback
+// Step visual callback + Auto-Shuffle Jukebox bar counter
+let autoShuffleOn = false;
+let autoShuffleBarsLeft = 8;
+
+function pickPoolForShuffleGenre(genre) {
+  if (genre === "dance") {
+    const dKeys = Object.keys(DRUM_ERAS).filter((k) => {
+      const w = DRUM_ERAS[k].world;
+      return w === "doof" || k.includes("Disco") || k.includes("Synth") || k.includes("Miami");
+    });
+    const rKeys = Object.keys(RIFF_ERAS).filter((k) => {
+      const w = RIFF_ERAS[k].world;
+      return w === "doof" || k.includes("Disco") || k.includes("Synth");
+    });
+    return { dKeys: dKeys.length ? dKeys : Object.keys(DRUM_ERAS), rKeys: rKeys.length ? rKeys : Object.keys(RIFF_ERAS) };
+  }
+  const dKeys = filterPresetsByVibe(DRUM_ERAS, genre);
+  const rKeys = filterPresetsByVibe(RIFF_ERAS, genre);
+  return { dKeys: dKeys.length ? dKeys : Object.keys(DRUM_ERAS), rKeys: rKeys.length ? rKeys : Object.keys(RIFF_ERAS) };
+}
+
+function loadNextShuffledBeat() {
+  const genre = (shuffleGenreSel && shuffleGenreSel.value) || "crossmash";
+  const { dKeys, rKeys } = pickPoolForShuffleGenre(genre);
+  const kKeys = Object.keys(MUSICAL_KEYS);
+  const pickDifferent = (arr, cur) => {
+    if (arr.length <= 1) return arr[0];
+    let c = arr[Math.floor(Math.random() * arr.length)];
+    if (c === cur) c = arr[(arr.indexOf(cur) + 1) % arr.length];
+    return c;
+  };
+  const pickD = pickDifferent(dKeys, engine.drumName);
+  const pickR = pickDifferent(rKeys, engine.riffName);
+  const pickK = kKeys[Math.floor(Math.random() * kKeys.length)];
+  const vibeToApply = genre === "dance" ? "crossmash" : genre;
+  applyVibe(vibeToApply);
+  engine.loadDrum(pickD);
+  engine.loadRiff(pickR);
+  engine.keyName = pickK;
+  drumSel.value = pickD;
+  riffSel.value = pickR;
+  keySel.value = pickK;
+  syncSlidersFromEngine();
+  renderSequencer();
+  renderChordStrip(engine.barCount);
+  const every = Number(shuffleBarsSel ? shuffleBarsSel.value : 8) || 8;
+  autoShuffleBarsLeft = every;
+  if (shuffleStatus && autoShuffleOn) shuffleStatus.textContent = `ON · ${autoShuffleBarsLeft} bars left`;
+  beatStatus.textContent = `🔀 AUTO-SHUFFLE: ${pickD} × ${pickR} (${engine.bpm} BPM)!`;
+}
+
 engine.onStep = (step, bar, stageInfo) => {
+  if (step === 0 && autoShuffleOn && bar > 0) {
+    autoShuffleBarsLeft--;
+    if (autoShuffleBarsLeft <= 0) {
+      loadNextShuffledBeat();
+    } else if (shuffleStatus) {
+      shuffleStatus.textContent = `ON · ${autoShuffleBarsLeft} bar${autoShuffleBarsLeft === 1 ? "" : "s"} left`;
+    }
+  }
   if (step === 0 && stageInfo) {
     const stageChanged = engine.editingStageId !== stageInfo.stageId;
     engine.editingStageId = stageInfo.stageId;
@@ -456,8 +511,50 @@ riffSel.addEventListener("change", () => {
 keySel.addEventListener("change", () => { engine.keyName = keySel.value; renderChordStrip(engine.barCount); });
 dropSel.addEventListener("change", () => { engine.dropMode = dropSel.value; });
 bpmSlider.addEventListener("input", () => { engine.bpm = Number(bpmSlider.value); bpmVal.textContent = String(engine.bpm); });
-gritSlider.addEventListener("input", () => { engine.grit = Number(gritSlider.value) / 100; gritVal.textContent = `${gritSlider.value}%`; });
-swingSlider.addEventListener("input", () => { engine.swing = Number(swingSlider.value) / 100; swingVal.textContent = `${swingSlider.value}%`; });
+
+if (btnAutoShuffle) {
+  btnAutoShuffle.addEventListener("click", () => {
+    autoShuffleOn = !autoShuffleOn;
+    const every = Number(shuffleBarsSel ? shuffleBarsSel.value : 8) || 8;
+    autoShuffleBarsLeft = every;
+    btnAutoShuffle.textContent = autoShuffleOn ? "🔀 SHUFFLE: ON!" : "🔀 SHUFFLE: OFF";
+    btnAutoShuffle.style.background = autoShuffleOn ? "linear-gradient(135deg,#ec4899,#f59e0b)" : "rgba(236,72,153,0.18)";
+    btnAutoShuffle.style.color = autoShuffleOn ? "#110d17" : "#fbcfe8";
+    if (shuffleStatus) shuffleStatus.textContent = autoShuffleOn ? `ON · ${every} bars` : "OFF";
+    if (autoShuffleOn) {
+      loadNextShuffledBeat();
+      if (!engine.isPlaying) {
+        engine.start();
+        syncPlayButtons();
+      }
+    } else {
+      beatStatus.textContent = "Auto-Shuffle paused — staying locked on this groove!";
+    }
+  });
+}
+
+if (btnShuffleNext) {
+  btnShuffleNext.addEventListener("click", () => {
+    loadNextShuffledBeat();
+    if (!engine.isPlaying) {
+      engine.start();
+      syncPlayButtons();
+    }
+  });
+}
+
+if (shuffleGenreSel) {
+  shuffleGenreSel.addEventListener("change", () => {
+    if (autoShuffleOn) loadNextShuffledBeat();
+  });
+}
+
+if (shuffleBarsSel) {
+  shuffleBarsSel.addEventListener("change", () => {
+    autoShuffleBarsLeft = Number(shuffleBarsSel.value) || 8;
+    if (shuffleStatus && autoShuffleOn) shuffleStatus.textContent = `ON · ${autoShuffleBarsLeft} bars`;
+  });
+}
 
 // Live Mini Mixer sliders (Drums, Bass, Guitar, SFX)
 [

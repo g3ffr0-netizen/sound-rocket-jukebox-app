@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v38 · 🎛️ Live Mini Mixer · 17 Real Studio WAVs · Instant First-Tap SFX</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v39 · 🔀 Auto-Shuffle Jukebox · 🎛️ Live Mini Mixer · 17 Real Studio WAVs</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -81,18 +81,34 @@
         </div>
       </div>
 
-      <div class="grid-4">
+      <div class="grid-2">
         <div class="sbox">
           <div class="smeta"><span>Tempo (BPM) <button class="help-q" type="button" data-tip="Tempo (BPM): Speed of your beat. 85–112 = chill/country; 120–130 = disco &amp; pub rock; 140+ = drill, psytrance, and metal!">?</button></span><strong id="bpmVal">132</strong></div>
           <input id="bpmSlider" type="range" min="70" max="168" value="132" />
         </div>
-        <div class="sbox">
-          <div class="smeta"><span>808 Grit / Crunch <button class="help-q" type="button" data-tip="808 Grit / Amp Crunch: Adds warm tube punch so deep bass and guitars cut clearly through small phone speakers.">?</button></span><strong id="gritVal">45%</strong></div>
-          <input id="gritSlider" type="range" min="0" max="100" value="45" />
-        </div>
-        <div class="sbox">
-          <div class="smeta"><span>Swing Pocket <button class="help-q" type="button" data-tip="Swing Pocket: Shifts off-beat notes slightly for a human head-nod groove instead of stiff robot timing.">?</button></span><strong id="swingVal">10%</strong></div>
-          <input id="swingSlider" type="range" min="0" max="35" value="10" />
+        <div class="sbox" style="display:flex;flex-direction:column;gap:6px;border-color:rgba(236,72,153,0.5);">
+          <div class="smeta" style="margin-bottom:0;">
+            <span>🔀 Auto-Shuffle Jukebox <button class="help-q" type="button" data-tip="Auto-Shuffle Jukebox: Pick a genre (Pub Jukebox, Dance/Club, Hip-Hop, Metal, or All) and flip Auto-Shuffle ON — it automatically rolls through fresh beats nonstop without you having to tap Next!">?</button></span>
+            <strong id="shuffleStatus">OFF</strong>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button id="btnAutoShuffle" class="btn" style="flex:1;min-height:36px;padding:6px 10px;font-size:12px;background:rgba(236,72,153,0.18);border-color:#f472b6;color:#fbcfe8;" type="button">🔀 SHUFFLE: OFF</button>
+            <button id="btnShuffleNext" class="btn" style="min-height:36px;padding:6px 10px;font-size:12px;" type="button" title="Skip to next beat in chosen genre now">⏭️ Next</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <select id="shuffleGenreSel" aria-label="Shuffle genre" style="flex:2;padding:6px 8px;font-size:12px;">
+              <option value="crossmash">⚡ All Genres (483 Mashups)</option>
+              <option value="jukebox">🪩 Pub Jukebox (50s–80s &amp; Country)</option>
+              <option value="dance">🕺 Dance / Club / Bush Doof</option>
+              <option value="rocket">🚀 Hip-Hop / Drill / Trap</option>
+              <option value="metal">🤘 Heavy Metal / Rock</option>
+            </select>
+            <select id="shuffleBarsSel" aria-label="Shuffle every N bars" style="flex:1;padding:6px 8px;font-size:12px;">
+              <option value="4">4 Bars</option>
+              <option value="8" selected>8 Bars</option>
+              <option value="16">16 Bars</option>
+            </select>
+          </div>
         </div>
       </div>
 
