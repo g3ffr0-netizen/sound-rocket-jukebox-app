@@ -10,10 +10,10 @@ export const STUDIO_SAMPLE_META = {
   kick: { url: "assets/samples/kick.wav", rootMidi: null },
   snare: { url: "assets/samples/snare.wav", rootMidi: null },
   hihat: { url: "assets/samples/hihat.wav", rootMidi: null },
-  bass1: { url: "assets/samples/bass1.wav", rootMidi: 38 },    // D2 (72.7 Hz, clean studio bass)
-  bass2: { url: "assets/samples/bass2.wav", rootMidi: 39 },    // D#2 (77.4 Hz, sustained studio bass)
-  guitar1: { url: "assets/samples/guitar1.wav", rootMidi: 52 }, // E3 (166.9 Hz, tight studio chug)
-  guitar2: { url: "assets/samples/guitar2.wav", rootMidi: 57 }, // A3 (219.4 Hz, clean studio rock guitar)
+  bass1: { url: "assets/samples/bass1.wav?v=43", rootMidi: 38 },    // D2 (72.7 Hz, clean 44.1kHz studio bass)
+  bass2: { url: "assets/samples/bass2.wav?v=43", rootMidi: 39 },    // D#2 (77.4 Hz, sustained 44.1kHz studio bass)
+  guitar1: { url: "assets/samples/guitar1.wav?v=43", rootMidi: 52 }, // E3 (166.9 Hz, tight 44.1kHz studio chug)
+  guitar2: { url: "assets/samples/guitar2.wav?v=43", rootMidi: 57 }, // A3 (219.4 Hz, clean 44.1kHz studio rock guitar)
   cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
   cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
   whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle
@@ -180,30 +180,30 @@ export class CrossMashAudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
 
-      // Gentle 42 Hz sub-rumble filter + 7.5 kHz warmth rolloff preserves deep real bass while keeping speakers clean
+      // Exact v30 clean master chain (65 Hz HPF + 6.5 kHz warmth LPF + -16 dB comp + 0.55 headroom)
       const hp = this.ctx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 42;
+      hp.frequency.value = 65;
       hp.Q.value = 0.7;
 
       const warmLp = this.ctx.createBiquadFilter();
       warmLp.type = "lowpass";
-      warmLp.frequency.value = 7500;
+      warmLp.frequency.value = 6500;
       warmLp.Q.value = 0.6;
 
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -12;
+      comp.threshold.value = -16;
       comp.knee.value = 14;
-      comp.ratio.value = 4;
-      comp.attack.value = 0.004;
-      comp.release.value = 0.09;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
 
       const limiter = this.ctx.createWaveShaper();
       limiter.curve = makeSoftClipCurve();
       limiter.oversample = "2x";
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.65;
+      this.masterGain.gain.value = 0.55;
 
       // Dedicated real-time mixer buses so dragging Drums / Bass / Guitar / SFX updates live audio instantaneously!
       this.buses = {
@@ -653,7 +653,7 @@ export class CrossMashAudioEngine {
       while (targetMidi > 52) targetMidi -= 12;
       while (targetMidi < 28) targetMidi += 12;
       const rate = Math.pow(2, (targetMidi - rootMidi) / 12);
-      this._playSample(ctx, out, key, t, { gain: 0.52 * scale, rate, dur: useLong ? 0.48 : 0.34, lpHz: 1600 });
+      this._playSample(ctx, out, key, t, { gain: 0.44 * scale, rate, dur: useLong ? 0.38 : 0.26, lpHz: 1400 });
       return;
     }
     const o = ctx.createOscillator();
@@ -681,9 +681,9 @@ export class CrossMashAudioEngine {
       f.frequency.setValueAtTime(voice === "disco" ? 720 : 480, t);
       f.frequency.exponentialRampToValueAtTime(180, t + 0.22);
     }
-    const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.34 : 0.26);
+    const dur = voice === "psy_rolling" ? 0.11 : (isSub808 ? 0.32 : 0.24);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime((isPsy ? 0.40 : (isSub808 ? 0.48 : 0.40)) * scale, t + 0.004);
+    g.gain.linearRampToValueAtTime((isPsy ? 0.36 : (isSub808 ? 0.42 : 0.34)) * scale, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(f);
     if (this.grit > 0.25 && !isPsy) {
@@ -710,10 +710,10 @@ export class CrossMashAudioEngine {
       let baseTarget = rootMidi + 12;
       while (baseTarget > 62) baseTarget -= 12;
       while (baseTarget < 48) baseTarget += 12;
-      const dur = isTight ? 0.16 : 0.42;
+      const dur = isTight ? 0.16 : 0.38;
       const rate = Math.pow(2, (baseTarget - sampleRoot) / 12);
       this._playSample(ctx, out, key, t, {
-        gain: 0.28 * scale,
+        gain: 0.24 * scale,
         rate,
         dur,
       });
@@ -727,9 +727,9 @@ export class CrossMashAudioEngine {
     const wave =
       isMetal || voice === "pub_rock" || voice === "synthpop" ? "sawtooth" : "triangle";
     const dur =
-      voice === "metal_thrash" ? 0.16 :
-      voice === "metal_doom" ? 0.48 :
-      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.20 : 0.34;
+      voice === "metal_thrash" ? 0.14 :
+      voice === "metal_doom" ? 0.44 :
+      voice === "reggae" || voice === "banjo" || voice === "country" ? 0.16 : 0.30;
     const octaveShift = isMetal ? (voice === "metal_lead" ? 12 : 0) : 12;
 
     intervals.forEach((iv) => {
@@ -739,9 +739,9 @@ export class CrossMashAudioEngine {
       o.type = wave;
       o.frequency.setValueAtTime(midiToHz(rootMidi + octaveShift + iv), t);
       f.type = "lowpass";
-      f.frequency.setValueAtTime(isMetal ? 2100 : (voice === "pub_rock" || voice === "banjo" ? 1950 : 1750), t);
+      f.frequency.setValueAtTime(isMetal ? 1850 : (voice === "pub_rock" || voice === "banjo" ? 1750 : 1500), t);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime((isMetal ? 0.15 : 0.13) * scale, t + 0.006);
+      g.gain.linearRampToValueAtTime((isMetal ? 0.085 : 0.075) * scale, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(f);
       if (isMetal || (voice === "pub_rock" && this.grit > 0.2)) {
