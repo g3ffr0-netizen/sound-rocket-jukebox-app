@@ -1444,6 +1444,26 @@ document.getElementById("btnSaveSettings").addEventListener("click", () => {
   beatStatus.textContent = "Settings saved on this device!";
 });
 
+const btnClearCache = document.getElementById("btnClearCache");
+if (btnClearCache) {
+  btnClearCache.addEventListener("click", async () => {
+    btnClearCache.disabled = true;
+    btnClearCache.textContent = "⏳ Clearing old cache...";
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch (_) {}
+    const cleanUrl = `${window.location.origin}${window.location.pathname}?refresh=${Date.now()}`;
+    window.location.replace(cleanUrl);
+  });
+}
+
 // Boot
 fillSelect(keySel, Object.keys(MUSICAL_KEYS), engine.keyName);
 applyVibe("crossmash");
