@@ -14,32 +14,33 @@ export const STUDIO_SAMPLE_META = {
   bass2: { url: "assets/samples/bass2.wav?v=43", rootMidi: 39 },    // D#2 (77.4 Hz, sustained 44.1kHz studio bass)
   guitar1: { url: "assets/samples/guitar1.wav?v=43", rootMidi: 52 }, // E3 (166.9 Hz, tight 44.1kHz studio chug)
   guitar2: { url: "assets/samples/guitar2.wav?v=43", rootMidi: 57 }, // A3 (219.4 Hz, clean 44.1kHz studio rock guitar)
-  cowbell1: { url: "assets/samples/cowbell1.wav", rootMidi: null }, // High jingle cowbell (~1140 Hz)
-  cowbell2: { url: "assets/samples/cowbell2.wav", rootMidi: null }, // Single punchy cowbell (~770 Hz)
-  whistle: { url: "assets/samples/whistle.wav", rootMidi: null },   // Real rolling pea-whistle
-  clap: { url: "assets/samples/clap.wav", rootMidi: null },         // Real layered pub crowd clap
-  kooka: { url: "assets/samples/kooka.wav", rootMidi: null },       // Real Aussie Kookaburra laugh!
-  horn: { url: "assets/samples/horn.wav", rootMidi: null },         // Real club airhorn!
-  hellyeah: { url: "assets/samples/hellyeah.wav", rootMidi: null }, // Real "HELL YEAH!" rock shout!
-  ahh: { url: "assets/samples/ahh.wav", rootMidi: null },           // Real "AHHH!" vocal drop!
-  crash: { url: "assets/samples/crash.wav", rootMidi: null },       // Real studio crash cymbal!
-  acoustic: { url: "assets/samples/acoustic.wav", rootMidi: 57 },   // A3 clean acoustic guitar chord!
-  siren: { url: "assets/samples/siren.wav", rootMidi: null },       // Real drill / dub alarm siren!
+  cowbell1: { url: "assets/samples/cowbell1.wav?v=45", rootMidi: null },   // High jingle cowbell (~1140 Hz)
+  cowbell2: { url: "assets/samples/cowbell2.wav?v=45", rootMidi: null },   // Single punchy cowbell (~770 Hz)
+  whistle: { url: "assets/samples/whistle.wav?v=45", rootMidi: null },     // Real rolling pea-whistle
+  clap: { url: "assets/samples/clap.wav?v=45", rootMidi: null },           // Real layered pub crowd clap
+  kooka: { url: "assets/samples/kooka.wav?v=45", rootMidi: null },         // Real Aussie Kookaburra laugh!
+  horn: { url: "assets/samples/horn.wav?v=45", rootMidi: null },           // Real club airhorn!
+  ahh: { url: "assets/samples/ahh.wav?v=45", rootMidi: null },             // Real "AHH!" vocal stab!
+  crash: { url: "assets/samples/crash.wav?v=45", rootMidi: null },         // Real studio crash cymbal!
+  siren: { url: "assets/samples/siren.wav?v=45", rootMidi: null },         // Real drill / dub alarm siren!
+  lockdown: { url: "assets/samples/lockdown.wav?v=45", rootMidi: null },   // Real "LOCKDOWN!" klaxon alarm!
+  powerstab: { url: "assets/samples/powerstab.wav?v=45", rootMidi: null }, // Real arena A5 power chord stab!
 };
 
 export const ACCENT_SOUNDS = {
   cowbell: { label: "🔔 Real Cowbell (Single)", rowLabel: "🔔 Cowbell" },
   jinglebell: { label: "🛎️ Jingle Cowbell (Real)", rowLabel: "🛎️ Jingle" },
   kookabell: { label: "🐦 Kookabell (Chorus Hook!)", rowLabel: "🐦 Kookabell" },
-  hellyeah: { label: "🤘 HELL YEAH! (Vocal Shout)", rowLabel: "🤘 Hell Yeah" },
-  ahh: { label: "🗣️ AHHH! (Vocal Drop)", rowLabel: "🗣️ Ahhh!" },
-  laser: { label: "⚡ Laser Zap", rowLabel: "⚡ Laser" },
+  ahh: { label: "🗣️ AHH! (Vocal Stab)", rowLabel: "🗣️ Ahh!" },
   horn: { label: "📣 Club Airhorn (Real)", rowLabel: "📣 Airhorn" },
-  siren: { label: "🚨 Dub Siren", rowLabel: "🚨 Siren" },
-  whistle: { label: "📯 Party Whistle", rowLabel: "📯 Whistle" },
+  siren: { label: "🚨 Drill Siren (Real)", rowLabel: "🚨 Siren" },
+  lockdown: { label: "🔒 Lockdown Alarm (Real)", rowLabel: "🔒 Lockdown" },
+  whistle: { label: "📯 Pea-Whistle (Real)", rowLabel: "📯 Whistle" },
+  crash: { label: "🥁 Crash Cymbal (Real)", rowLabel: "🥁 Crash" },
+  powerstab: { label: "🎸 Power Chord Stab (Real)", rowLabel: "🎸 Power Stab" },
+  clap: { label: "👏 Crowd Clap (Real)", rowLabel: "👏 Clap" },
   scratch: { label: "💿 Vinyl Scratch", rowLabel: "💿 Scratch" },
-  clap: { label: "👏 Crowd Clap", rowLabel: "👏 Clap" },
-  subdrop: { label: "💥 Sub-Drop Punch", rowLabel: "💥 Sub-Drop" },
+  laser: { label: "⚡ Laser Zap", rowLabel: "⚡ Laser" },
 };
 
 export function midiToHz(m) {
@@ -263,7 +264,7 @@ export class CrossMashAudioEngine {
     }
     if (this._sampleLoadPromise) return this._sampleLoadPromise;
     this._sampleLoadPromise = (async () => {
-      const coreOrder = ["kick", "snare", "hihat", "bass1", "bass2", "guitar1", "guitar2", "acoustic"];
+      const coreOrder = ["kick", "snare", "hihat", "bass1", "bass2", "guitar1", "guitar2"];
       const coreKeys = missing.filter((k) => coreOrder.includes(k));
       const extraKeys = missing.filter((k) => !coreOrder.includes(k));
       const loadOne = async (key) => {
@@ -867,12 +868,18 @@ export class CrossMashAudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
       o.connect(lp); lp.connect(g); g.connect(dest);
       o.start(t); o.stop(t + 0.36);
-    } else if (type === "hellyeah") {
-      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
-      if (this.sampleBuffers.hellyeah) this._playSample(ctx, dest, "hellyeah", t, { gain: 0.72 });
     } else if (type === "ahh") {
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
       if (this.sampleBuffers.ahh) this._playSample(ctx, dest, "ahh", t, { gain: 0.64 });
+    } else if (type === "lockdown") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.lockdown) this._playSample(ctx, dest, "lockdown", t, { gain: 0.64 });
+    } else if (type === "crash") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.crash) this._playSample(ctx, dest, "crash", t, { gain: 0.56, dur: 1.4 });
+    } else if (type === "powerstab") {
+      if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});
+      if (this.sampleBuffers.powerstab) this._playSample(ctx, dest, "powerstab", t, { gain: 0.52, dur: 1.2 });
     } else if (type === "kookabell") {
       // 🐦 THE KOOKABELL: Real Aussie Kookaburra laugh fused with real Twin Cowbells!
       if (!this.samplesLoaded && typeof fetch === "function") this.loadStudioSamples().catch(() => {});

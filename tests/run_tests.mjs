@@ -93,7 +93,7 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v44") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav?v=43") && swSrc.includes("./assets/samples/cowbell1.wav") && swSrc.includes("./assets/samples/cowbell2.wav") && swSrc.includes("./assets/samples/whistle.wav") && swSrc.includes("./assets/samples/clap.wav") && swSrc.includes("./assets/samples/kooka.wav") && swSrc.includes("./assets/samples/horn.wav") && swSrc.includes("./assets/samples/hellyeah.wav") && swSrc.includes("./assets/samples/crash.wav") && swSrc.includes("./assets/samples/acoustic.wav") && swSrc.includes("./assets/samples/siren.wav"));
+assert.ok(swSrc.includes("song-lab-v45") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav?v=43") && swSrc.includes("./assets/samples/cowbell1.wav?v=45") && swSrc.includes("./assets/samples/cowbell2.wav?v=45") && swSrc.includes("./assets/samples/whistle.wav?v=45") && swSrc.includes("./assets/samples/clap.wav?v=45") && swSrc.includes("./assets/samples/kooka.wav?v=45") && swSrc.includes("./assets/samples/horn.wav?v=45") && swSrc.includes("./assets/samples/crash.wav?v=45") && swSrc.includes("./assets/samples/siren.wav?v=45") && swSrc.includes("./assets/samples/lockdown.wav?v=45") && swSrc.includes("./assets/samples/powerstab.wav?v=45"));
 assert.ok(html.includes('id="btnClearCache"'), "Expected 1-tap Clear Cache & Refresh App button in Settings");
 assert.ok(html.includes('id="mixDrums"') && html.includes('id="mixBass"') && html.includes('id="mixGuitar"') && html.includes('id="mixSfx"'), "Expected Live Mini Mixer sliders");
 assert.ok(html.includes('id="btnAutoShuffle"') && html.includes('id="shuffleGenreSel"') && html.includes('id="shuffleBarsSel"') && !html.includes('id="gritSlider"') && !html.includes('id="swingSlider"'), "Expected Auto-Shuffle Jukebox and removed Grit/Swing sliders");
@@ -130,7 +130,7 @@ assert.equal(eng2.importBeatSnapshot(snap), true);
 assert.equal(eng2.getGridForStage("intro").kick[0], 1);
 assert.equal(eng2.getGridForStage("chorus").kick[0], 0);
 assert.equal(getTotalArrangementBars("standard", eng2.stageBars), 18);
-for (const k of ["cowbell", "jinglebell", "kookabell", "hellyeah", "ahh", "laser", "horn", "siren"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
+for (const k of ["cowbell", "jinglebell", "kookabell", "ahh", "horn", "siren", "lockdown", "crash", "powerstab", "laser"]) assert.ok(ACCENT_SOUNDS[k], `missing accent sound ${k}`);
 assert.ok(html.includes('id="accentSoundSel"') && html.includes('id="btnKookabellMix"') && html.includes('id="btnWonderRock"') && html.includes('id="chordProgSel"') && html.includes('id="chordBarStrip"') && html.includes('id="btnLoopLoadBeat"') && html.includes("Matetrix Looper") && html.includes('id="btnNextToBooth"') && html.includes('id="btnBasicStarter"') && html.includes('id="btnShareApp"') && html.includes('id="feedbackModal"'), "Expected v23 UX controls");
 // 7. Validate 4-Bar Chord Progression math (A Minor = MIDI 45 -> Am, F, G, Am!)
 assert.equal(formatChordToken("0_m", 45), "Am");
