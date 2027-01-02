@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v45 · 🔥 Upgraded Real SFX Pads · 🎸 Clean Studio Band · 🔀 Shuffle</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v46 · 🧸 Parent-Locked Kids Mode · 🔥 Real SFX Pads · 🎸 Clean Studio Band</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -32,9 +32,10 @@
     </div>
 
     <div class="btn-row" style="gap:6px;">
-      <button id="btnOpenGuide" class="btn" style="flex:2;background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 How to Make a Song</button>
+      <button id="btnOpenKidsMode" class="btn" style="flex:1.4;background:linear-gradient(135deg,#06b6d4,#10b981);border-color:#a7f3d0;color:#022c22;" type="button">🧸 Kids Mode</button>
+      <button id="btnOpenGuide" class="btn" style="flex:1.6;background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 Guide</button>
       <button id="btnShareApp" class="btn" style="flex:1;background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.6);color:#a7f3d0;" type="button">📤 Share</button>
-      <button id="btnOpenFeedback" class="btn" style="flex:1;background:rgba(139,92,246,0.2);border-color:rgba(196,181,253,0.55);color:#ddd6fe;" type="button">💬 Feedback</button>
+      <button id="btnOpenFeedback" class="btn" style="flex:1;background:rgba(139,92,246,0.2);border-color:rgba(196,181,253,0.55);color:#ddd6fe;" type="button">💬</button>
     </div>
   </header>
 
@@ -574,6 +575,51 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
     </div>
 
     <div id="ovStatus" class="status-bar" style="text-align:center;">Pop headphones on so the beat stays clean in your mic!</div>
+  </div>
+</div>
+
+<!-- 🧸 FULL-SCREEN PARENT-LOCKED KIDS MODE OVERLAY -->
+<div id="kidsOverlay" class="kids-overlay" role="dialog" aria-modal="true" aria-label="Song Lab Kids Mode">
+  <div class="kids-shell">
+    <div class="kids-topbar">
+      <div class="kids-brand">
+        <span>🧸 SONG LAB KIDS</span>
+        <span class="kids-safe-pill">🔊 Safe Vol</span>
+      </div>
+      <button id="btnKidsUnlock" class="kids-unlock-btn" type="button" title="Parents: hold for 3 seconds to unlock">
+        <span id="kidsUnlockText">🔒 Hold 3s</span>
+        <span id="kidsUnlockFill" class="kids-unlock-fill"></span>
+      </button>
+    </div>
+
+    <!-- ONE-TIME DISMISSIBLE PARENT OS LOCK TIP -->
+    <div id="kidsParentTip" class="kids-parent-tip">
+      <div style="flex:1;">
+        <strong>👨‍👩‍👧 Parent Phone-Lock Tip:</strong> Settings &amp; Delete are locked inside Song Lab! To also block Home/Swipe-Up:
+        <strong>iPhone</strong> = triple-click Side button (<em>Guided Access</em>) · <strong>Android</strong> = Recents → <em>Pin App</em>.
+      </div>
+      <button id="btnHideKidsTip" class="btn" type="button" style="min-height:32px;padding:4px 10px;font-size:11px;">Got It ✕</button>
+    </div>
+
+    <!-- GIANT BOUNCY MUSIC CONTROLS -->
+    <div class="kids-music-row">
+      <button id="btnKidsPlay" class="kids-big-btn play" type="button">▶ PLAY MUSIC!</button>
+      <button id="btnKidsNextBeat" class="kids-big-btn next" type="button">🎵 NEXT BEAT</button>
+    </div>
+    <div id="kidsGrooveLbl" class="kids-groove-lbl">🕺 Disco Dance Party</div>
+
+    <!-- 8 GIANT COLOURFUL SOUND PADS -->
+    <div id="kidsPadGrid" class="kids-pad-grid"></div>
+  </div>
+
+  <!-- PARENT GROWN-UP MATH CHECK TO UNLOCK -->
+  <div id="kidsMathGate" class="kids-math-backdrop" style="display:none;">
+    <div class="kids-math-box">
+      <div style="font-size:15px;font-weight:900;color:#fde68a;">🔒 Parent Unlock Check</div>
+      <div id="kidsMathQ" style="font-size:28px;font-weight:900;color:#fff;">7 + 6 = ?</div>
+      <div id="kidsMathChoices" class="kids-math-choices"></div>
+      <button id="btnKidsMathCancel" class="btn" type="button" style="min-height:38px;">Stay in Kids Mode</button>
+    </div>
   </div>
 </div>
 

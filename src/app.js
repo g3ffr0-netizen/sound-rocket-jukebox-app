@@ -4,6 +4,7 @@ import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
 import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, CHORD_CHOICES, SECTION_STYLES, formatChordToken, getTotalArrangementBars, getStageTimeRange, getStageBars } from "./arranger.js";
+import { KIDS_PADS, KIDS_GROOVES, KIDS_LOCK_STORAGE_KEY, PARENT_HOLD_MS, generateParentChallenge, verifyParentChallenge } from "./kids-mode.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -1464,6 +1465,193 @@ if (btnClearCache) {
   });
 }
 
+// 🧸 Parent-Locked Full-Screen Kids Mode (3s hold + grown-up math check + safe volume cap)
+const kidsOverlay = document.getElementById("kidsOverlay");
+const kidsPadGrid = document.getElementById("kidsPadGrid");
+const btnOpenKidsMode = document.getElementById("btnOpenKidsMode");
+const btnKidsPlay = document.getElementById("btnKidsPlay");
+const btnKidsNextBeat = document.getElementById("btnKidsNextBeat");
+const kidsGrooveLbl = document.getElementById("kidsGrooveLbl");
+const btnKidsUnlock = document.getElementById("btnKidsUnlock");
+const kidsUnlockText = document.getElementById("kidsUnlockText");
+const kidsUnlockFill = document.getElementById("kidsUnlockFill");
+const kidsParentTip = document.getElementById("kidsParentTip");
+const btnHideKidsTip = document.getElementById("btnHideKidsTip");
+const kidsMathGate = document.getElementById("kidsMathGate");
+const kidsMathQ = document.getElementById("kidsMathQ");
+const kidsMathChoices = document.getElementById("kidsMathChoices");
+const btnKidsMathCancel = document.getElementById("btnKidsMathCancel");
+
+let kidsModeActive = false;
+let kidsGrooveIdx = 0;
+let kidsSavedState = null;
+let kidsHoldRaf = null;
+let kidsHoldStart = 0;
+
+function applyKidsGroove(idx) {
+  kidsGrooveIdx = ((idx % KIDS_GROOVES.length) + KIDS_GROOVES.length) % KIDS_GROOVES.length;
+  const g = KIDS_GROOVES[kidsGrooveIdx];
+  if (g) {
+    engine.setPreset(g.drum, g.riff);
+    engine.bpm = g.bpm;
+    if (kidsGrooveLbl) kidsGrooveLbl.textContent = g.name;
+  }
+}
+
+function syncKidsPlayBtn() {
+  if (!btnKidsPlay) return;
+  btnKidsPlay.classList.toggle("playing", engine.isPlaying);
+  btnKidsPlay.textContent = engine.isPlaying ? "⏹ STOP MUSIC" : "▶ PLAY MUSIC!";
+}
+
+function renderKidsPads() {
+  if (!kidsPadGrid) return;
+  kidsPadGrid.innerHTML = "";
+  KIDS_PADS.forEach((pad) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kids-pad";
+    b.style.background = pad.bg;
+    b.style.borderColor = pad.border;
+    b.style.color = pad.color;
+    b.innerHTML = `<span class="kp-emoji">${pad.emoji}</span><span class="kp-lbl">${pad.label}</span>`;
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      engine.ensureAudio();
+      engine.triggerSfx(pad.sfx);
+      b.classList.add("pop");
+      setTimeout(() => b.classList.remove("pop"), 120);
+    });
+    kidsPadGrid.appendChild(b);
+  });
+}
+
+function enterKidsMode() {
+  if (!kidsOverlay) return;
+  kidsModeActive = true;
+  kidsSavedState = {
+    drum: engine.drumName,
+    riff: engine.riffName,
+    bpm: engine.bpm,
+  };
+  engine.setKidsSafeVolume(true);
+  applyKidsGroove(kidsGrooveIdx);
+  renderKidsPads();
+  syncKidsPlayBtn();
+  document.body.classList.add("kids-locked");
+  kidsOverlay.classList.add("open");
+  if (kidsParentTip) kidsParentTip.style.display = "flex";
+  try { sessionStorage.setItem(KIDS_LOCK_STORAGE_KEY, "1"); } catch (_) {}
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function exitKidsMode() {
+  if (!kidsOverlay) return;
+  kidsModeActive = false;
+  if (kidsMathGate) kidsMathGate.style.display = "none";
+  kidsOverlay.classList.remove("open");
+  document.body.classList.remove("kids-locked");
+  engine.setKidsSafeVolume(false);
+  if (kidsSavedState) {
+    engine.setPreset(kidsSavedState.drum, kidsSavedState.riff);
+    engine.bpm = kidsSavedState.bpm;
+    if (bpmSlider) bpmSlider.value = String(engine.bpm);
+    if (bpmVal) bpmVal.textContent = String(engine.bpm);
+    kidsSavedState = null;
+  }
+  try { sessionStorage.removeItem(KIDS_LOCK_STORAGE_KEY); } catch (_) {}
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function openParentMathCheck() {
+  if (!kidsMathGate || !kidsMathQ || !kidsMathChoices) {
+    exitKidsMode();
+    return;
+  }
+  const ch = generateParentChallenge();
+  kidsMathQ.textContent = ch.question;
+  kidsMathChoices.innerHTML = "";
+  ch.choices.forEach((val) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kids-math-opt";
+    b.textContent = String(val);
+    b.addEventListener("click", () => {
+      if (verifyParentChallenge(ch, val)) {
+        exitKidsMode();
+      } else {
+        // Wrong tap silently closes math check so kids stay locked safely in Kids Mode
+        kidsMathGate.style.display = "none";
+      }
+    });
+    kidsMathChoices.appendChild(b);
+  });
+  kidsMathGate.style.display = "flex";
+}
+
+function cancelKidsUnlockHold() {
+  if (kidsHoldRaf) {
+    cancelAnimationFrame(kidsHoldRaf);
+    kidsHoldRaf = null;
+  }
+  if (kidsUnlockFill) kidsUnlockFill.style.width = "0%";
+  if (kidsUnlockText) kidsUnlockText.textContent = "🔒 Hold 3s";
+}
+
+if (btnOpenKidsMode) btnOpenKidsMode.addEventListener("click", enterKidsMode);
+if (btnHideKidsTip) btnHideKidsTip.addEventListener("click", () => { if (kidsParentTip) kidsParentTip.style.display = "none"; });
+if (btnKidsMathCancel) btnKidsMathCancel.addEventListener("click", () => { if (kidsMathGate) kidsMathGate.style.display = "none"; });
+
+if (btnKidsPlay) {
+  btnKidsPlay.addEventListener("click", () => {
+    engine.ensureAudio();
+    if (engine.isPlaying) engine.stop();
+    else engine.start();
+    syncKidsPlayBtn();
+  });
+}
+if (btnKidsNextBeat) {
+  btnKidsNextBeat.addEventListener("click", () => {
+    engine.ensureAudio();
+    applyKidsGroove(kidsGrooveIdx + 1);
+    if (!engine.isPlaying) engine.start();
+    syncKidsPlayBtn();
+  });
+}
+
+if (btnKidsUnlock) {
+  btnKidsUnlock.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    cancelKidsUnlockHold();
+    kidsHoldStart = performance.now();
+    const tick = (now) => {
+      const elapsed = now - kidsHoldStart;
+      const pct = Math.min(100, (elapsed / PARENT_HOLD_MS) * 100);
+      if (kidsUnlockFill) kidsUnlockFill.style.width = `${pct.toFixed(0)}%`;
+      const rem = Math.max(0, Math.ceil((PARENT_HOLD_MS - elapsed) / 1000));
+      if (kidsUnlockText) kidsUnlockText.textContent = rem > 0 ? `Hold ${rem}s…` : "🔓 Checking…";
+      if (elapsed >= PARENT_HOLD_MS) {
+        cancelKidsUnlockHold();
+        openParentMathCheck();
+        return;
+      }
+      kidsHoldRaf = requestAnimationFrame(tick);
+    };
+    kidsHoldRaf = requestAnimationFrame(tick);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => {
+    btnKidsUnlock.addEventListener(ev, cancelKidsUnlockHold);
+  });
+}
+
 // Boot
 fillSelect(keySel, Object.keys(MUSICAL_KEYS), engine.keyName);
 applyVibe("crossmash");
@@ -1471,6 +1659,13 @@ refreshTeleLines();
 renderLooperCards();
 renderStageStrips(engine.getStageInfo(0));
 renderChordStrip(0);
+
+// Keep Kids Mode locked even if a kid accidentally hits browser refresh!
+try {
+  if (sessionStorage.getItem(KIDS_LOCK_STORAGE_KEY) === "1") {
+    enterKidsMode();
+  }
+} catch (_) {}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

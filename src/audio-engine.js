@@ -132,6 +132,7 @@ export class CrossMashAudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.kidsSafeVolume = false;
     this.isPlaying = false;
     this.timerId = null;
     this.curStep = 0;
@@ -204,7 +205,7 @@ export class CrossMashAudioEngine {
       limiter.oversample = "2x";
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.55;
+      this.masterGain.gain.value = this.kidsSafeVolume ? 0.38 : 0.55;
 
       // Dedicated real-time mixer buses so dragging Drums / Bass / Guitar / SFX updates live audio instantaneously!
       this.buses = {
@@ -232,6 +233,19 @@ export class CrossMashAudioEngine {
       s.start(0);
     } catch (_) {}
     return this.ctx;
+  }
+
+  setKidsSafeVolume(enabled) {
+    this.kidsSafeVolume = Boolean(enabled);
+    const target = this.kidsSafeVolume ? 0.38 : 0.55;
+    if (this.masterGain && this.ctx) {
+      try {
+        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
+      } catch (_) {
+        this.masterGain.gain.value = target;
+      }
+    }
+    return target;
   }
 
   setMix(channel, value) {

@@ -10,6 +10,7 @@ import { FOUR_MATERIX_LABELS } from "../src/looper-engine.js";
 import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, resolveStageAtBar, getStageStartBar, getTotalArrangementBars, getStageTimeRange, resolveChordForBar, formatChordToken, buildStageGridFromStyle } from "../src/arranger.js";
 import { VocalBoothEngine } from "../src/vocal-engine.js";
 import { ACCENT_SOUNDS, CrossMashAudioEngine } from "../src/audio-engine.js";
+import { KIDS_PADS, KIDS_GROOVES, KIDS_SAFE_MASTER_GAIN, NORMAL_MASTER_GAIN, generateParentChallenge, verifyParentChallenge } from "../src/kids-mode.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -93,7 +94,7 @@ assert.equal(resolveStageAtBar("standard", 16).barInSong, 1);
 assert.equal(getStageStartBar("standard", 2), 6);
 assert.equal(resolveStageAtBar("loop", 5).loopSingle, true);
 const swSrc = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-assert.ok(swSrc.includes("song-lab-v45") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav?v=43") && swSrc.includes("./assets/samples/cowbell1.wav?v=45") && swSrc.includes("./assets/samples/cowbell2.wav?v=45") && swSrc.includes("./assets/samples/whistle.wav?v=45") && swSrc.includes("./assets/samples/clap.wav?v=45") && swSrc.includes("./assets/samples/kooka.wav?v=45") && swSrc.includes("./assets/samples/horn.wav?v=45") && swSrc.includes("./assets/samples/crash.wav?v=45") && swSrc.includes("./assets/samples/siren.wav?v=45") && swSrc.includes("./assets/samples/lockdown.wav?v=45") && swSrc.includes("./assets/samples/powerstab.wav?v=45"));
+assert.ok(swSrc.includes("song-lab-v46") && swSrc.includes("./src/kids-mode.js") && swSrc.includes("./src/arranger.js") && swSrc.includes("./assets/samples/guitar2.wav?v=43") && swSrc.includes("./assets/samples/cowbell1.wav?v=45") && swSrc.includes("./assets/samples/cowbell2.wav?v=45") && swSrc.includes("./assets/samples/whistle.wav?v=45") && swSrc.includes("./assets/samples/clap.wav?v=45") && swSrc.includes("./assets/samples/kooka.wav?v=45") && swSrc.includes("./assets/samples/horn.wav?v=45") && swSrc.includes("./assets/samples/crash.wav?v=45") && swSrc.includes("./assets/samples/siren.wav?v=45") && swSrc.includes("./assets/samples/lockdown.wav?v=45") && swSrc.includes("./assets/samples/powerstab.wav?v=45"));
 assert.ok(html.includes('id="btnClearCache"'), "Expected 1-tap Clear Cache & Refresh App button in Settings");
 assert.ok(html.includes('id="mixDrums"') && html.includes('id="mixBass"') && html.includes('id="mixGuitar"') && html.includes('id="mixSfx"'), "Expected Live Mini Mixer sliders");
 assert.ok(html.includes('id="btnAutoShuffle"') && html.includes('id="shuffleGenreSel"') && html.includes('id="shuffleBarsSel"') && !html.includes('id="gritSlider"') && !html.includes('id="swingSlider"'), "Expected Auto-Shuffle Jukebox and removed Grit/Swing sliders");
@@ -161,4 +162,25 @@ vb.clearSectionTake("chorus");
 assert.equal(vb.hasAnyTake(), false);
 for (const id of ["recOverlay", "btnOverlayBigRec", "btnPlayFullSong", "boothSfxRow"]) assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
 
-console.log("ALL PHONE STUDIO TESTS PASSED! (23 Drum Eras x 21 Riff Eras = 483 Cross-Mash combos, Metal + Bush Doof Packs, YIN DSP, Offline PWA)");
+// 8. Validate v46 Parent-Locked Kids Mode (8 valid SFX pads, 4 valid grooves, 3s hold + math gate, safe volume cap)
+assert.equal(KIDS_PADS.length, 8);
+for (const p of KIDS_PADS) assert.ok(ACCENT_SOUNDS[p.sfx], `Kids pad sfx '${p.sfx}' must exist in ACCENT_SOUNDS`);
+assert.equal(KIDS_GROOVES.length, 4);
+for (const g of KIDS_GROOVES) {
+  assert.ok(DRUM_ERAS[g.drum], `Kids groove drum '${g.drum}' must exist in DRUM_ERAS`);
+  assert.ok(RIFF_ERAS[g.riff], `Kids groove riff '${g.riff}' must exist in RIFF_ERAS`);
+}
+const ch = generateParentChallenge();
+assert.equal(ch.choices.length, 4);
+assert.ok(ch.choices.includes(ch.answer));
+assert.equal(verifyParentChallenge(ch, ch.answer), true);
+assert.equal(verifyParentChallenge(ch, ch.answer + 1), false);
+assert.equal(eng.setKidsSafeVolume(true), KIDS_SAFE_MASTER_GAIN);
+assert.equal(eng.kidsSafeVolume, true);
+assert.equal(eng.setKidsSafeVolume(false), NORMAL_MASTER_GAIN);
+assert.equal(eng.kidsSafeVolume, false);
+for (const id of ["btnOpenKidsMode", "kidsOverlay", "kidsPadGrid", "btnKidsUnlock", "kidsMathGate", "kidsParentTip"]) {
+  assert.ok(html.includes(`id="${id}"`), `missing Kids Mode #${id}`);
+}
+
+console.log("ALL PHONE STUDIO v46 TESTS PASSED! (Parent-Locked Kids Mode, 23 Drum Eras x 21 Riff Eras = 483 Cross-Mash combos, Real SFX Pads, YIN DSP, Offline PWA)");
