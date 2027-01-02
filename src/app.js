@@ -4,7 +4,7 @@ import { FourMaterixLooper, FOUR_MATERIX_LABELS } from "./looper-engine.js";
 import { VocalBoothEngine } from "./vocal-engine.js";
 import { generateLyrics, extractOptionLines } from "./lyric-writer.js";
 import { ARRANGEMENT_PRESETS, CHORD_PROGRESSIONS, CHORD_CHOICES, SECTION_STYLES, formatChordToken, getTotalArrangementBars, getStageTimeRange, getStageBars } from "./arranger.js";
-import { KIDS_PADS, KIDS_GROOVES, KIDS_LOCK_STORAGE_KEY, PARENT_HOLD_MS, generateParentChallenge, verifyParentChallenge } from "./kids-mode.js";
+import { SILLY_PADS, CUSTOM_SILLY_SLOTS, loadSavedSillyPads, saveSillyPadsToStorage, clearSavedSillyPads, encodeMonoPcmToDataUrl } from "./kids-mode.js";
 
 const engine = new CrossMashAudioEngine();
 const looper = new FourMaterixLooper(engine);
@@ -1465,190 +1465,245 @@ if (btnClearCache) {
   });
 }
 
-// 🧸 Parent-Locked Full-Screen Kids Mode (3s hold + grown-up math check + safe volume cap)
-const kidsOverlay = document.getElementById("kidsOverlay");
-const kidsPadGrid = document.getElementById("kidsPadGrid");
-const btnOpenKidsMode = document.getElementById("btnOpenKidsMode");
-const btnKidsPlay = document.getElementById("btnKidsPlay");
-const btnKidsNextBeat = document.getElementById("btnKidsNextBeat");
-const kidsGrooveLbl = document.getElementById("kidsGrooveLbl");
-const btnKidsUnlock = document.getElementById("btnKidsUnlock");
-const kidsUnlockText = document.getElementById("kidsUnlockText");
-const kidsUnlockFill = document.getElementById("kidsUnlockFill");
-const kidsParentTip = document.getElementById("kidsParentTip");
-const btnHideKidsTip = document.getElementById("btnHideKidsTip");
-const kidsMathGate = document.getElementById("kidsMathGate");
-const kidsMathQ = document.getElementById("kidsMathQ");
-const kidsMathChoices = document.getElementById("kidsMathChoices");
-const btnKidsMathCancel = document.getElementById("btnKidsMathCancel");
+// 🤪 Silly / Kids Novelty SFX Pack + 4 Record-Your-Own Stupid Sound Pads (Zero Locks!)
+const btnJumpSillyPads = document.getElementById("btnJumpSillyPads");
+const btnPackStudio = document.getElementById("btnPackStudio");
+const btnPackSilly = document.getElementById("btnPackSilly");
+const studioSfxGrid = document.getElementById("studioSfxGrid");
+const sillySfxWrap = document.getElementById("sillySfxWrap");
+const sillySfxGrid = document.getElementById("sillySfxGrid");
+const customSillyGrid = document.getElementById("customSillyGrid");
+const sillyRecStatus = document.getElementById("sillyRecStatus");
+const btnClearSillyMics = document.getElementById("btnClearSillyMics");
 
-let kidsModeActive = false;
-let kidsGrooveIdx = 0;
-let kidsSavedState = null;
-let kidsHoldRaf = null;
-let kidsHoldStart = 0;
+let savedSillyPads = loadSavedSillyPads(); // { silly_1: { label, dataUrl } }
+const customSillyBuffers = {}; // decoded AudioBuffers cached in memory
+let activeSillyRecSlot = null;
+let activeSillyMediaRec = null;
 
-function applyKidsGroove(idx) {
-  kidsGrooveIdx = ((idx % KIDS_GROOVES.length) + KIDS_GROOVES.length) % KIDS_GROOVES.length;
-  const g = KIDS_GROOVES[kidsGrooveIdx];
-  if (g) {
-    engine.setPreset(g.drum, g.riff);
-    engine.bpm = g.bpm;
-    if (kidsGrooveLbl) kidsGrooveLbl.textContent = g.name;
-  }
+function setSfxPack(pack) {
+  const isSilly = pack === "silly";
+  if (btnPackStudio) btnPackStudio.classList.toggle("active", !isSilly);
+  if (btnPackSilly) btnPackSilly.classList.toggle("active", isSilly);
+  if (studioSfxGrid) studioSfxGrid.style.display = isSilly ? "none" : "grid";
+  if (sillySfxWrap) sillySfxWrap.style.display = isSilly ? "flex" : "none";
 }
 
-function syncKidsPlayBtn() {
-  if (!btnKidsPlay) return;
-  btnKidsPlay.classList.toggle("playing", engine.isPlaying);
-  btnKidsPlay.textContent = engine.isPlaying ? "⏹ STOP MUSIC" : "▶ PLAY MUSIC!";
-}
-
-function renderKidsPads() {
-  if (!kidsPadGrid) return;
-  kidsPadGrid.innerHTML = "";
-  KIDS_PADS.forEach((pad) => {
+function renderSillyBuiltInPads() {
+  if (!sillySfxGrid) return;
+  sillySfxGrid.innerHTML = "";
+  SILLY_PADS.forEach((pad) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "kids-pad";
+    b.className = "silly-pad";
     b.style.background = pad.bg;
     b.style.borderColor = pad.border;
     b.style.color = pad.color;
-    b.innerHTML = `<span class="kp-emoji">${pad.emoji}</span><span class="kp-lbl">${pad.label}</span>`;
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      engine.ensureAudio();
-      engine.triggerSfx(pad.sfx);
-      b.classList.add("pop");
-      setTimeout(() => b.classList.remove("pop"), 120);
+    b.innerHTML = `<span style="font-size:20px;line-height:1;">${pad.emoji}</span><span>${pad.label}</span>`;
+    b.addEventListener("click", () => {
+      engine.playSfx(pad.sfx);
     });
-    kidsPadGrid.appendChild(b);
+    sillySfxGrid.appendChild(b);
   });
 }
 
-function enterKidsMode() {
-  if (!kidsOverlay) return;
-  kidsModeActive = true;
-  kidsSavedState = {
-    drum: engine.drumName,
-    riff: engine.riffName,
-    bpm: engine.bpm,
-  };
-  engine.setKidsSafeVolume(true);
-  applyKidsGroove(kidsGrooveIdx);
-  renderKidsPads();
-  syncKidsPlayBtn();
-  document.body.classList.add("kids-locked");
-  kidsOverlay.classList.add("open");
-  if (kidsParentTip) kidsParentTip.style.display = "flex";
-  try { sessionStorage.setItem(KIDS_LOCK_STORAGE_KEY, "1"); } catch (_) {}
+async function decodeCustomSillySlot(slotId) {
+  if (customSillyBuffers[slotId]) return customSillyBuffers[slotId];
+  const entry = savedSillyPads[slotId];
+  if (!entry || !entry.dataUrl) return null;
   try {
-    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-  } catch (_) {}
-}
-
-function exitKidsMode() {
-  if (!kidsOverlay) return;
-  kidsModeActive = false;
-  if (kidsMathGate) kidsMathGate.style.display = "none";
-  kidsOverlay.classList.remove("open");
-  document.body.classList.remove("kids-locked");
-  engine.setKidsSafeVolume(false);
-  if (kidsSavedState) {
-    engine.setPreset(kidsSavedState.drum, kidsSavedState.riff);
-    engine.bpm = kidsSavedState.bpm;
-    if (bpmSlider) bpmSlider.value = String(engine.bpm);
-    if (bpmVal) bpmVal.textContent = String(engine.bpm);
-    kidsSavedState = null;
+    const ctx = engine.ensureContext();
+    const resp = await fetch(entry.dataUrl);
+    const arr = await resp.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arr);
+    customSillyBuffers[slotId] = decoded;
+    return decoded;
+  } catch {
+    return null;
   }
-  try { sessionStorage.removeItem(KIDS_LOCK_STORAGE_KEY); } catch (_) {}
-  try {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
-  } catch (_) {}
 }
 
-function openParentMathCheck() {
-  if (!kidsMathGate || !kidsMathQ || !kidsMathChoices) {
-    exitKidsMode();
+async function recordCustomSillySlot(slotId) {
+  if (activeSillyRecSlot) {
+    if (activeSillyMediaRec && activeSillyMediaRec.state === "recording") {
+      try { activeSillyMediaRec.stop(); } catch (_) {}
+    }
     return;
   }
-  const ch = generateParentChallenge();
-  kidsMathQ.textContent = ch.question;
-  kidsMathChoices.innerHTML = "";
-  ch.choices.forEach((val) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "kids-math-opt";
-    b.textContent = String(val);
-    b.addEventListener("click", () => {
-      if (verifyParentChallenge(ch, val)) {
-        exitKidsMode();
-      } else {
-        // Wrong tap silently closes math check so kids stay locked safely in Kids Mode
-        kidsMathGate.style.display = "none";
-      }
-    });
-    kidsMathChoices.appendChild(b);
-  });
-  kidsMathGate.style.display = "flex";
-}
-
-function cancelKidsUnlockHold() {
-  if (kidsHoldRaf) {
-    cancelAnimationFrame(kidsHoldRaf);
-    kidsHoldRaf = null;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (sillyRecStatus) sillyRecStatus.textContent = "Microphone unavailable on this browser.";
+    return;
   }
-  if (kidsUnlockFill) kidsUnlockFill.style.width = "0%";
-  if (kidsUnlockText) kidsUnlockText.textContent = "🔒 Hold 3s";
+  activeSillyRecSlot = slotId;
+  renderCustomSillyPads();
+  if (sillyRecStatus) sillyRecStatus.textContent = "🔴 RECORDING (2.5s) — Make your stupid sound NOW! (Tap Stop early if done)";
+
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    const mr = new MediaRecorder(stream);
+    activeSillyMediaRec = mr;
+    mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+    const stopTimer = setTimeout(() => {
+      if (mr.state === "recording") {
+        try { mr.stop(); } catch (_) {}
+      }
+    }, 2500);
+
+    mr.onstop = async () => {
+      clearTimeout(stopTimer);
+      try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+      activeSillyMediaRec = null;
+      const prevSlot = activeSillyRecSlot;
+      activeSillyRecSlot = null;
+      try {
+        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        const arr = await blob.arrayBuffer();
+        const ctx = engine.ensureContext();
+        const rawBuf = await ctx.decodeAudioData(arr);
+        // Downsample & trim to compact 16 kHz mono WAV (~40-80 KB) for offline Silly Pack storage
+        const targetSr = 16000;
+        const maxDur = Math.min(2.5, rawBuf.duration);
+        const targetLen = Math.max(1, Math.floor(maxDur * targetSr));
+        const srcData = rawBuf.getChannelData(0);
+        const mono = new Float32Array(targetLen);
+        const ratio = srcData.length / targetLen;
+        let peak = 0.001;
+        for (let i = 0; i < targetLen; i++) {
+          const v = srcData[Math.min(srcData.length - 1, Math.floor(i * ratio))];
+          mono[i] = v;
+          if (Math.abs(v) > peak) peak = Math.abs(v);
+        }
+        const norm = Math.min(3.0, 0.9 / peak);
+        for (let i = 0; i < targetLen; i++) mono[i] = Math.max(-1, Math.min(1, mono[i] * norm));
+
+        const dataUrl = encodeMonoPcmToDataUrl(mono, targetSr);
+        const slotMeta = CUSTOM_SILLY_SLOTS.find((s) => s.id === prevSlot);
+        const curLabel = savedSillyPads[prevSlot]?.label || slotMeta?.defaultLabel || "Stupid Sound";
+        savedSillyPads[prevSlot] = { label: curLabel, dataUrl };
+        saveSillyPadsToStorage(savedSillyPads);
+
+        const playBuf = ctx.createBuffer(1, targetLen, targetSr);
+        playBuf.getChannelData(0).set(mono);
+        customSillyBuffers[prevSlot] = playBuf;
+
+        if (sillyRecStatus) sillyRecStatus.textContent = `✅ Saved "${curLabel}" to your Silly Pack — slam the green pad to hear it!`;
+        engine.playCustomSfxBuffer(playBuf);
+      } catch (err) {
+        if (sillyRecStatus) sillyRecStatus.textContent = `Couldn't decode mic clip (${err.message}) — try tapping Rec again!`;
+      }
+      renderCustomSillyPads();
+    };
+
+    mr.start();
+  } catch (err) {
+    if (stream) { try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {} }
+    activeSillyRecSlot = null;
+    activeSillyMediaRec = null;
+    if (sillyRecStatus) sillyRecStatus.textContent = `Mic permission needed (${err.message}) to record stupid sounds!`;
+    renderCustomSillyPads();
+  }
 }
 
-if (btnOpenKidsMode) btnOpenKidsMode.addEventListener("click", enterKidsMode);
-if (btnHideKidsTip) btnHideKidsTip.addEventListener("click", () => { if (kidsParentTip) kidsParentTip.style.display = "none"; });
-if (btnKidsMathCancel) btnKidsMathCancel.addEventListener("click", () => { if (kidsMathGate) kidsMathGate.style.display = "none"; });
+function renderCustomSillyPads() {
+  if (!customSillyGrid) return;
+  customSillyGrid.innerHTML = "";
+  CUSTOM_SILLY_SLOTS.forEach((slot) => {
+    const entry = savedSillyPads[slot.id];
+    const hasSound = Boolean(entry && entry.dataUrl);
+    const isRec = activeSillyRecSlot === slot.id;
+    const label = entry?.label || slot.defaultLabel;
 
-if (btnKidsPlay) {
-  btnKidsPlay.addEventListener("click", () => {
-    engine.ensureAudio();
-    if (engine.isPlaying) engine.stop();
-    else engine.start();
-    syncKidsPlayBtn();
-  });
-}
-if (btnKidsNextBeat) {
-  btnKidsNextBeat.addEventListener("click", () => {
-    engine.ensureAudio();
-    applyKidsGroove(kidsGrooveIdx + 1);
-    if (!engine.isPlaying) engine.start();
-    syncKidsPlayBtn();
-  });
-}
+    const card = document.createElement("div");
+    card.className = `custom-silly-card${hasSound ? " ready" : ""}${isRec ? " recording" : ""}`;
 
-if (btnKidsUnlock) {
-  btnKidsUnlock.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    cancelKidsUnlockHold();
-    kidsHoldStart = performance.now();
-    const tick = (now) => {
-      const elapsed = now - kidsHoldStart;
-      const pct = Math.min(100, (elapsed / PARENT_HOLD_MS) * 100);
-      if (kidsUnlockFill) kidsUnlockFill.style.width = `${pct.toFixed(0)}%`;
-      const rem = Math.max(0, Math.ceil((PARENT_HOLD_MS - elapsed) / 1000));
-      if (kidsUnlockText) kidsUnlockText.textContent = rem > 0 ? `Hold ${rem}s…` : "🔓 Checking…";
-      if (elapsed >= PARENT_HOLD_MS) {
-        cancelKidsUnlockHold();
-        openParentMathCheck();
+    const playBtn = document.createElement("button");
+    playBtn.type = "button";
+    playBtn.className = "custom-play-btn";
+    playBtn.textContent = hasSound ? `${slot.emoji} ${label}` : `${slot.emoji} (Empty Pad)`;
+    playBtn.addEventListener("click", async () => {
+      if (!hasSound) {
+        recordCustomSillySlot(slot.id);
         return;
       }
-      kidsHoldRaf = requestAnimationFrame(tick);
-    };
-    kidsHoldRaf = requestAnimationFrame(tick);
+      const buf = await decodeCustomSillySlot(slot.id);
+      if (buf) engine.playCustomSfxBuffer(buf);
+    });
+
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:4px;";
+
+    const recBtn = document.createElement("button");
+    recBtn.type = "button";
+    recBtn.className = `btn${isRec ? " btn-rec recording" : ""}`;
+    recBtn.style.cssText = "flex:1;min-height:32px;padding:3px 6px;font-size:11px;";
+    recBtn.textContent = isRec ? "⏹ Stop" : (hasSound ? "🎤 Redo" : "🎤 Rec 2.5s");
+    recBtn.addEventListener("click", () => recordCustomSillySlot(slot.id));
+
+    const nameBtn = document.createElement("button");
+    nameBtn.type = "button";
+    nameBtn.className = "btn";
+    nameBtn.style.cssText = "min-height:32px;padding:3px 7px;font-size:11px;";
+    nameBtn.title = "Rename funny pad";
+    nameBtn.textContent = "✏️";
+    nameBtn.addEventListener("click", () => {
+      const next = prompt("Name this stupid sound pad:", label);
+      if (next === null) return;
+      const clean = next.trim().slice(0, 22) || slot.defaultLabel;
+      if (savedSillyPads[slot.id]) {
+        savedSillyPads[slot.id].label = clean;
+      } else {
+        savedSillyPads[slot.id] = { label: clean, dataUrl: "" };
+      }
+      saveSillyPadsToStorage(savedSillyPads);
+      renderCustomSillyPads();
+    });
+
+    row.appendChild(recBtn);
+    row.appendChild(nameBtn);
+    if (hasSound) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn";
+      delBtn.style.cssText = "min-height:32px;padding:3px 7px;font-size:11px;";
+      delBtn.title = "Clear this pad";
+      delBtn.textContent = "✕";
+      delBtn.addEventListener("click", () => {
+        delete savedSillyPads[slot.id];
+        delete customSillyBuffers[slot.id];
+        saveSillyPadsToStorage(savedSillyPads);
+        renderCustomSillyPads();
+      });
+      row.appendChild(delBtn);
+    }
+
+    card.appendChild(playBtn);
+    card.appendChild(row);
+    customSillyGrid.appendChild(card);
   });
-  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => {
-    btnKidsUnlock.addEventListener(ev, cancelKidsUnlockHold);
+}
+
+if (btnPackStudio) btnPackStudio.addEventListener("click", () => setSfxPack("studio"));
+if (btnPackSilly) btnPackSilly.addEventListener("click", () => setSfxPack("silly"));
+if (btnJumpSillyPads) {
+  btnJumpSillyPads.addEventListener("click", () => {
+    // Switch straight to Beat tab & open Silly / Kids Pack with ZERO lock!
+    document.querySelectorAll(".nav-btn").forEach((x) => x.classList.toggle("active", x.dataset.tab === "tab-beat"));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-beat"));
+    setSfxPack("silly");
+    const sec = document.getElementById("sfxPadsSection");
+    if (sec) sec.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+if (btnClearSillyMics) {
+  btnClearSillyMics.addEventListener("click", () => {
+    savedSillyPads = {};
+    Object.keys(customSillyBuffers).forEach((k) => delete customSillyBuffers[k]);
+    clearSavedSillyPads();
+    renderCustomSillyPads();
+    if (sillyRecStatus) sillyRecStatus.textContent = "🗑️ Cleared all temporary stupid sound pads — ready for fresh laughs!";
   });
 }
 
@@ -1659,13 +1714,8 @@ refreshTeleLines();
 renderLooperCards();
 renderStageStrips(engine.getStageInfo(0));
 renderChordStrip(0);
-
-// Keep Kids Mode locked even if a kid accidentally hits browser refresh!
-try {
-  if (sessionStorage.getItem(KIDS_LOCK_STORAGE_KEY) === "1") {
-    enterKidsMode();
-  }
-} catch (_) {}
+renderSillyBuiltInPads();
+renderCustomSillyPads();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

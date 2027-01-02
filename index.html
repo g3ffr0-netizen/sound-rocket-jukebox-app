@@ -18,7 +18,7 @@
     <div class="brand-row">
       <div>
         <div class="brand-title">🎵 Song Lab</div>
-        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v46 · 🧸 Parent-Locked Kids Mode · 🔥 Real SFX Pads · 🎸 Clean Studio Band</div>
+        <div class="brand-sub">All-Ages Cross-Mash Studio · Clean Audio v47 · 🤪 Silly / Kids SFX &amp; Record-Your-Own Pads · 🔥 Real Studio Band</div>
       </div>
       <button id="btnOpenPass" class="pass-pill" type="button">🎟️ Settings</button>
     </div>
@@ -32,7 +32,7 @@
     </div>
 
     <div class="btn-row" style="gap:6px;">
-      <button id="btnOpenKidsMode" class="btn" style="flex:1.4;background:linear-gradient(135deg,#06b6d4,#10b981);border-color:#a7f3d0;color:#022c22;" type="button">🧸 Kids Mode</button>
+      <button id="btnJumpSillyPads" class="btn" style="flex:1.4;background:linear-gradient(135deg,#06b6d4,#10b981);border-color:#a7f3d0;color:#022c22;" type="button">🤪 Silly / Kids Pads</button>
       <button id="btnOpenGuide" class="btn" style="flex:1.6;background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.6);color:#fde68a;" type="button">📖 Guide</button>
       <button id="btnShareApp" class="btn" style="flex:1;background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.6);color:#a7f3d0;" type="button">📤 Share</button>
       <button id="btnOpenFeedback" class="btn" style="flex:1;background:rgba(139,92,246,0.2);border-color:rgba(196,181,253,0.55);color:#ddd6fe;" type="button">💬</button>
@@ -113,9 +113,17 @@
         </div>
       </div>
 
-      <div>
-        <div class="hint" style="margin-bottom:6px;font-weight:800;color:#fde68a;">LIVE DJ &amp; PUB SFX PADS <button class="help-q" type="button" data-tip="Live SFX Pads: Slam these anytime — even while the beat is playing — for Cowbell, Airhorn, Drill Siren, Party Whistle, Vinyl Scratch, Sub-Drop, or Laser Zap!">?</button></div>
-        <div class="sfx-grid">
+      <div id="sfxPadsSection">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+          <div class="hint" style="margin:0;font-weight:800;color:#fde68a;">LIVE DJ, PUB &amp; SILLY SFX PADS <button class="help-q" type="button" data-tip="Switch anytime between Studio/Pub SFX pads and the Silly/Kids Novelty Pack (with Whoopee, Boing, Quack, Slide Whistle + 4 Record-Your-Own Stupid Sound pads!).">?</button></div>
+          <div class="sfx-pack-bar">
+            <button id="btnPackStudio" class="sfx-pack-tab active" type="button">🔥 Studio / Pub</button>
+            <button id="btnPackSilly" class="sfx-pack-tab" type="button">🤪 Silly / Kids</button>
+          </div>
+        </div>
+
+        <!-- PACK 1: REAL STUDIO & PUB SFX PADS -->
+        <div id="studioSfxGrid" class="sfx-grid">
           <button class="sfx-btn sfx-cowbell" data-sfx="cowbell" type="button">🔔 COWBELL</button>
           <button class="sfx-btn sfx-cowbell" data-sfx="jinglebell" type="button" style="background:linear-gradient(135deg,#f59e0b,#eab308);color:#110d17;">🛎️ JINGLE BELL</button>
           <button class="sfx-btn sfx-kookabell" data-sfx="kookabell" type="button">🐦 KOOKABELL</button>
@@ -129,6 +137,19 @@
           <button class="sfx-btn" data-sfx="powerstab" type="button" style="background:linear-gradient(135deg,#ea580c,#b91c1c);border-color:#fdba74;color:#fff;">🎸 POWER STAB</button>
           <button class="sfx-btn sfx-scratch" data-sfx="scratch" type="button">💿 SCRATCH</button>
           <button class="sfx-btn sfx-laser" data-sfx="laser" type="button">⚡ LASER ZAP</button>
+        </div>
+
+        <!-- PACK 2: SILLY / KIDS NOVELTY PACK + 4 RECORD-YOUR-OWN STUPID SOUND PADS -->
+        <div id="sillySfxWrap" style="display:none;flex-direction:column;gap:10px;">
+          <div id="sillySfxGrid" class="sfx-grid"></div>
+          <div class="sbox" style="border-color:rgba(6,182,212,0.55);display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:12px;color:#67e8f9;">🎤 Record Your Own Stupid Sounds (Saved to Silly Pack Only!)</strong>
+              <button id="btnClearSillyMics" class="btn" type="button" style="min-height:30px;padding:3px 9px;font-size:11px;">🗑️ Clear All</button>
+            </div>
+            <div id="customSillyGrid" class="custom-silly-grid"></div>
+            <div id="sillyRecStatus" class="status-bar">Tap 🎤 Rec (2.5s) on any pad, make a funny noise or silly voice, then slam it over the beat!</div>
+          </div>
         </div>
       </div>
 
@@ -575,51 +596,6 @@ Sound Rocket &amp; Pub Jukebox never stops!</textarea>
     </div>
 
     <div id="ovStatus" class="status-bar" style="text-align:center;">Pop headphones on so the beat stays clean in your mic!</div>
-  </div>
-</div>
-
-<!-- 🧸 FULL-SCREEN PARENT-LOCKED KIDS MODE OVERLAY -->
-<div id="kidsOverlay" class="kids-overlay" role="dialog" aria-modal="true" aria-label="Song Lab Kids Mode">
-  <div class="kids-shell">
-    <div class="kids-topbar">
-      <div class="kids-brand">
-        <span>🧸 SONG LAB KIDS</span>
-        <span class="kids-safe-pill">🔊 Safe Vol</span>
-      </div>
-      <button id="btnKidsUnlock" class="kids-unlock-btn" type="button" title="Parents: hold for 3 seconds to unlock">
-        <span id="kidsUnlockText">🔒 Hold 3s</span>
-        <span id="kidsUnlockFill" class="kids-unlock-fill"></span>
-      </button>
-    </div>
-
-    <!-- ONE-TIME DISMISSIBLE PARENT OS LOCK TIP -->
-    <div id="kidsParentTip" class="kids-parent-tip">
-      <div style="flex:1;">
-        <strong>👨‍👩‍👧 Parent Phone-Lock Tip:</strong> Settings &amp; Delete are locked inside Song Lab! To also block Home/Swipe-Up:
-        <strong>iPhone</strong> = triple-click Side button (<em>Guided Access</em>) · <strong>Android</strong> = Recents → <em>Pin App</em>.
-      </div>
-      <button id="btnHideKidsTip" class="btn" type="button" style="min-height:32px;padding:4px 10px;font-size:11px;">Got It ✕</button>
-    </div>
-
-    <!-- GIANT BOUNCY MUSIC CONTROLS -->
-    <div class="kids-music-row">
-      <button id="btnKidsPlay" class="kids-big-btn play" type="button">▶ PLAY MUSIC!</button>
-      <button id="btnKidsNextBeat" class="kids-big-btn next" type="button">🎵 NEXT BEAT</button>
-    </div>
-    <div id="kidsGrooveLbl" class="kids-groove-lbl">🕺 Disco Dance Party</div>
-
-    <!-- 8 GIANT COLOURFUL SOUND PADS -->
-    <div id="kidsPadGrid" class="kids-pad-grid"></div>
-  </div>
-
-  <!-- PARENT GROWN-UP MATH CHECK TO UNLOCK -->
-  <div id="kidsMathGate" class="kids-math-backdrop" style="display:none;">
-    <div class="kids-math-box">
-      <div style="font-size:15px;font-weight:900;color:#fde68a;">🔒 Parent Unlock Check</div>
-      <div id="kidsMathQ" style="font-size:28px;font-weight:900;color:#fff;">7 + 6 = ?</div>
-      <div id="kidsMathChoices" class="kids-math-choices"></div>
-      <button id="btnKidsMathCancel" class="btn" type="button" style="min-height:38px;">Stay in Kids Mode</button>
-    </div>
   </div>
 </div>
 

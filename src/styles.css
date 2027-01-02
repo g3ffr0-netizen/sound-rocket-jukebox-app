@@ -637,166 +637,72 @@ input[type="range"] { width: 100%; accent-color: var(--jukebox); }
 .chord-card .cname { font-size: 18px; font-weight: 900; color: #fde68a; line-height: 1.1; }
 .chord-card select { padding: 4px; font-size: 11px; text-align: center; }
 
-/* 🧸 Parent-Locked Full-Screen Kids Mode */
-body.kids-locked { overflow: hidden; user-select: none; -webkit-user-select: none; }
-.kids-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: none;
-  background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 55%, #090d1a 100%);
-  padding: max(12px, env(safe-area-inset-top, 12px)) 12px max(16px, env(safe-area-inset-bottom, 16px)) 12px;
-  overflow-y: auto;
+/* 🤪 Silly / Kids Novelty SFX Pack & Record-Your-Own Stupid Sound Pads */
+.sfx-pack-bar {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(9, 7, 15, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
 }
-.kids-overlay.open { display: flex; justify-content: center; }
-.kids-shell {
-  width: 100%;
-  max-width: 560px;
+.sfx-pack-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sfx-pack-tab.active {
+  background: linear-gradient(135deg, #06b6d4, #10b981);
+  color: #022c22;
+}
+.silly-pad {
+  min-height: 58px;
+  border-radius: 15px;
+  border: 2px solid #fff;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-.kids-topbar {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-}
-.kids-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 900;
-  color: #fde68a;
-}
-.kids-safe-pill {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.22);
-  border: 1px solid #34d399;
-  color: #a7f3d0;
-}
-.kids-unlock-btn {
-  position: relative;
-  overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  background: rgba(15, 23, 42, 0.75);
-  color: #cbd5e1;
-  border-radius: 999px;
-  padding: 7px 12px;
-  font-size: 11.5px;
-  font-weight: 800;
-  cursor: pointer;
-  touch-action: none;
-}
-.kids-unlock-btn span { position: relative; z-index: 2; }
-.kids-unlock-fill {
-  position: absolute !important;
-  inset: 0;
-  width: 0%;
-  background: linear-gradient(90deg, #f59e0b, #ef4444);
-  z-index: 1 !important;
-  pointer-events: none;
-}
-.kids-parent-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(245, 158, 11, 0.16);
-  border: 1.5px solid rgba(251, 191, 36, 0.55);
-  border-radius: 12px;
-  padding: 8px 10px;
-  font-size: 11.5px;
-  line-height: 1.38;
-  color: #fef3c7;
-}
-.kids-music-row {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
-}
-.kids-big-btn {
-  min-height: 66px;
-  border-radius: 18px;
-  border: 3px solid #fff;
-  font-size: 17px;
-  font-weight: 900;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  justify-content: center;
+  gap: 2px;
   transition: transform 0.08s ease;
 }
-.kids-big-btn:active { transform: scale(0.94); }
-.kids-big-btn.play { background: linear-gradient(135deg, #22c55e, #15803d); border-color: #bbf7d0; color: #fff; }
-.kids-big-btn.play.playing { background: linear-gradient(135deg, #ef4444, #b91c1c); border-color: #fecaca; }
-.kids-big-btn.next { background: linear-gradient(135deg, #3b82f6, #6366f1); border-color: #bfdbfe; color: #fff; }
-.kids-groove-lbl {
-  text-align: center;
-  font-size: 14px;
-  font-weight: 900;
-  color: #a5f3fc;
-  letter-spacing: 0.02em;
-}
-.kids-pad-grid {
+.silly-pad:active { transform: scale(0.92); }
+.custom-silly-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 11px;
-  flex: 1;
+  gap: 8px;
 }
-.kids-pad {
-  min-height: 92px;
-  border-radius: 22px;
-  border: 3px solid #fff;
-  font-weight: 900;
-  cursor: pointer;
+.custom-silly-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
-  transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1.4);
+  gap: 6px;
 }
-.kids-pad .kp-emoji { font-size: 34px; line-height: 1; }
-.kids-pad .kp-lbl { font-size: 14px; letter-spacing: 0.04em; }
-.kids-pad.pop { transform: scale(0.91); filter: brightness(1.18); }
-
-.kids-math-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 6, 23, 0.86);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 10000;
-}
-.kids-math-box {
-  width: 100%;
-  max-width: 340px;
-  background: #171126;
-  border: 2px solid #fbbf24;
-  border-radius: 20px;
-  padding: 18px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.kids-math-choices {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-.kids-math-opt {
-  min-height: 54px;
-  border-radius: 14px;
-  border: 2px solid #6366f1;
-  background: #1e1b4b;
-  color: #fff;
-  font-size: 20px;
+.custom-silly-card.ready { border-color: #34d399; }
+.custom-silly-card.recording { border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.45); }
+.custom-play-btn {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1.5px solid #475569;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
+}
+.custom-silly-card.ready .custom-play-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #a7f3d0;
+  color: #022c22;
 }

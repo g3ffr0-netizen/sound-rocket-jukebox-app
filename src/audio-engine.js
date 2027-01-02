@@ -132,7 +132,6 @@ export class CrossMashAudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
-    this.kidsSafeVolume = false;
     this.isPlaying = false;
     this.timerId = null;
     this.curStep = 0;
@@ -205,7 +204,7 @@ export class CrossMashAudioEngine {
       limiter.oversample = "2x";
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.kidsSafeVolume ? 0.38 : 0.55;
+      this.masterGain.gain.value = 0.55;
 
       // Dedicated real-time mixer buses so dragging Drums / Bass / Guitar / SFX updates live audio instantaneously!
       this.buses = {
@@ -233,19 +232,6 @@ export class CrossMashAudioEngine {
       s.start(0);
     } catch (_) {}
     return this.ctx;
-  }
-
-  setKidsSafeVolume(enabled) {
-    this.kidsSafeVolume = Boolean(enabled);
-    const target = this.kidsSafeVolume ? 0.38 : 0.55;
-    if (this.masterGain && this.ctx) {
-      try {
-        this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
-      } catch (_) {
-        this.masterGain.gain.value = target;
-      }
-    }
-    return target;
   }
 
   setMix(channel, value) {
@@ -773,6 +759,20 @@ export class CrossMashAudioEngine {
     });
   }
 
+  playCustomSfxBuffer(audioBuffer, gain = 0.85) {
+    if (!audioBuffer) return;
+    const ctx = this.ensureContext();
+    if ((this.mix ? this.mix.sfx : 1.0) <= 0.01) return;
+    const { out } = this._channelBus(ctx, this.masterGain, "sfx");
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuffer;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g);
+    g.connect(out);
+    src.start(ctx.currentTime + 0.01);
+  }
+
   // Live Instant Mash SFX (auto-loads real studio WAVs if needed so even the very first tap is real!)
   async playSfx(type) {
     const ctx = this.ensureContext();
@@ -928,6 +928,85 @@ export class CrossMashAudioEngine {
         o.connect(bp); bp.connect(g); g.connect(dest);
         o.start(t + off); o.stop(t + off + dur + 0.01);
         if (idx % 2 === 0) this.trigCowbell(ctx, dest, t + off, false);
+      });
+    } else if (type === "whoopee") {
+      // 💨 Classic comedy whoopee cushion raspberry!
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(115, t);
+      o.frequency.exponentialRampToValueAtTime(48, t + 0.42);
+      lfo.type = "square"; lfo.frequency.setValueAtTime(28, t); lfo.frequency.linearRampToValueAtTime(14, t + 0.42);
+      lfoG.gain.value = 36;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      lp.type = "lowpass"; lp.frequency.setValueAtTime(680, t); lp.frequency.exponentialRampToValueAtTime(240, t + 0.42); lp.Q.value = 4;
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.62, t + 0.03);
+      g.gain.setValueAtTime(0.54, t + 0.32); g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+      o.connect(lp); lp.connect(g); g.connect(dest);
+      o.start(t); lfo.start(t); o.stop(t + 0.48); lfo.stop(t + 0.48);
+    } else if (type === "boing") {
+      // 🌀 Cartoon spring BOING!
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(520, t + 0.24);
+      o.frequency.exponentialRampToValueAtTime(340, t + 0.52);
+      lfo.type = "sine"; lfo.frequency.value = 18; lfoG.gain.value = 55;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      o.connect(g); g.connect(dest);
+      o.start(t); lfo.start(t); o.stop(t + 0.56); lfo.stop(t + 0.56);
+    } else if (type === "quack") {
+      // 🦆 Double silly duck QUACK-QUACK!
+      [0, 0.19].forEach((off) => {
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(310, t + off);
+        o.frequency.exponentialRampToValueAtTime(215, t + off + 0.13);
+        bp.type = "bandpass"; bp.Q.value = 5.5;
+        bp.frequency.setValueAtTime(1600, t + off);
+        bp.frequency.exponentialRampToValueAtTime(680, t + off + 0.13);
+        g.gain.setValueAtTime(0.001, t + off); g.gain.linearRampToValueAtTime(0.55, t + off + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.15);
+        o.connect(bp); bp.connect(g); g.connect(dest);
+        o.start(t + off); o.stop(t + off + 0.16);
+      });
+    } else if (type === "ribbit") {
+      // 🐸 Bouncy cartoon frog RIB-BIT!
+      [[0, 170, 560, 0.09], [0.14, 210, 740, 0.12]].forEach(([off, f1, f2, dur]) => {
+        const o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f1, t + off);
+        o.frequency.exponentialRampToValueAtTime(f2, t + off + dur);
+        bp.type = "bandpass"; bp.frequency.value = f2 * 1.1; bp.Q.value = 3.5;
+        g.gain.setValueAtTime(0.001, t + off); g.gain.linearRampToValueAtTime(0.48, t + off + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + dur);
+        o.connect(bp); bp.connect(g); g.connect(dest);
+        o.start(t + off); o.stop(t + off + dur + 0.01);
+      });
+    } else if (type === "slide") {
+      // 🛸 Cartoon slide whistle swoop!
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(420, t);
+      o.frequency.exponentialRampToValueAtTime(2100, t + 0.28);
+      o.frequency.exponentialRampToValueAtTime(1150, t + 0.44);
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.36, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + 0.48);
+    } else if (type === "robot") {
+      // 🤖 Funny robot beep-boop-bloop chatter!
+      [620, 1280, 440, 1520, 880].forEach((hz, idx) => {
+        const off = idx * 0.065;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "square";
+        o.frequency.setValueAtTime(hz, t + off);
+        g.gain.setValueAtTime(0.001, t + off); g.gain.linearRampToValueAtTime(0.24, t + off + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.058);
+        o.connect(g); g.connect(dest);
+        o.start(t + off); o.stop(t + off + 0.062);
       });
     }
   }
